@@ -1,0 +1,147 @@
+# Timebase Calibration on Real Hardware
+
+This full example measures the Tick scheduler's **real** tick rate on a
+live ZCU102 and plots it against what the hardware *claims* — a
+~30-second check with an unusually good origin story: it exists because
+the claim was once wrong by 2.5x and nothing else in the stack could
+tell.
+
+The measurement logic lives in {mod}`tick.timing` and the runnable
+script is
+[`examples/timebase_calibration_plot.py`](https://github.com/tfcollins/tick/blob/main/examples/timebase_calibration_plot.py).
+The same measurement is asserted on every labgrid evidence run by
+`hardware_tests/test_timing_characterization_iio.py::test_measured_timebase_matches_advertised_time_tick_hz`.
+
+## Why this measurement exists
+
+The scheduler's `time_tick_hz` IIO attribute reports the
+`TIME_TICK_HZ` synthesis **parameter**, not a measurement. Every
+consumer — the hop planners, the hardware tests, the examples — turns
+milliseconds into ticks through that number.
+
+The AD9081/ZCU102 integration originally shipped claiming 250 MHz
+while the tick counter actually ran on the 100 MHz `sys_cpu_clk`. The
+failure mode was perfectly camouflaged:
+
+* every descriptor executed on its **exact requested tick**, so every
+  completion record reported **zero skew**;
+* but a "+1.5 s" descriptor really executed at +3.76 s wall-clock —
+  every timed offset in the system ran 2.5x long.
+
+Tick-domain arithmetic is self-consistent even when the tick-to-second
+conversion is a lie. Only comparing device time against an
+**independent clock** catches it. That comparison is now a permanent,
+plotted, hardware-asserted regression guard.
+
+## How it works
+
+```{mermaid}
+sequenceDiagram
+    autonumber
+    participant Host as host (examples/timebase_calibration_plot.py)
+    participant Tk as Tick scheduler (IIO)
+
+    Host->>Tk: read time_tick_hz (the claim)
+    loop ~240 samples, ~12.5 ms apart
+        Host->>Host: a_i = time.monotonic()
+        Host->>Tk: read current_time_ticks -> k_i
+        Host->>Host: b_i = time.monotonic(), t_i = (a_i + b_i) / 2
+    end
+    Host->>Host: drop samples with b_i - a_i > 2x median round trip
+    Host->>Host: least-squares fit k = hz * t + b  (tick.timing.fit_timebase)
+    Host->>Host: compare fit.hz vs time_tick_hz, plot slope + residuals
+```
+
+Each device read is bracketed by host timestamps and paired with
+their midpoint, so a sample's timing error is bounded by half its
+round trip. Samples whose round trip exceeds twice the median are
+dropped as transport stalls (a slow `iio_attr` context setup near the
+window edge would otherwise tilt the slope by percent-level), so the
+remaining latency jitter lands in the fit **residuals**, not in the
+slope. The fit is plain-Python least squares (no numpy), which is
+why the hardware test suite can assert the same measurement on a bare
+host — only `TICK_IIO_URI` is required.
+
+## Running it
+
+```bash
+# Direct, against any booted Tick target (pylibiio + matplotlib needed):
+TICK_IIO_URI=ip:<target> python3 examples/timebase_calibration_plot.py \
+    --out /tmp/tick-timebase-calibration.png
+
+# Or as an evidence stage of the labgrid hardware run — both timing
+# example plots are then kept in the evidence directory:
+TICK_TIMING_DEMO=1 ADI_HDL_EVIDENCE_DIR=... TICK_LG_BASE_IMAGE=... \
+    hardware_tests/run_zcu102_hardware_tests.sh <zcu102-host> root
+```
+
+The script prints the advertised and measured rates, writes the plot
+(plus a `-dark` variant), and exits nonzero if they disagree beyond
+`tick.timing.TIMEBASE_TOLERANCE` — it is a pass/fail check, not just a
+picture.
+
+## A real run
+
+Captured on the `mini2` labgrid rig (ZCU102 + AD9081-FMCA-EBZ, Tick
+bitstream resident from `BOOT.BIN`):
+
+```{literalinclude} _static/logs/tick-timebase-calibration.log
+:language: text
+```
+
+```{image} _static/images/timebase-calibration.png
+:alt: Timebase calibration on mini2 — measured slope vs advertised rate, with fit residuals
+:width: 100%
+:align: center
+:class: only-light
+```
+
+```{image} _static/images/timebase-calibration-dark.png
+:alt: Timebase calibration on mini2 — measured slope vs advertised rate, with fit residuals (dark)
+:width: 100%
+:align: center
+:class: only-dark
+```
+
+## Reading the plot
+
+* **Top panel** — device elapsed time (converted through the
+  *advertised* rate) against host elapsed time. When the parameter is
+  honest the samples sit on the dashed slope-1 line; the legend gives
+  the fitted rate and its signed error in ppm. Under the historical
+  bug this line would have had slope 2.5.
+* **Bottom panel** — residuals of the least-squares fit in
+  microseconds. Their spread is the transport latency jitter of the
+  network IIO context; systematic curvature would indicate a drifting
+  or gated clock rather than a plain wrong parameter.
+
+The small measured offset (−31 ppm on this run) is the ZCU102
+oscillator vs the host clock plus fit noise — far inside the 2 % pass
+tolerance, and orders of magnitude away from a wrong-clock-source
+parameter error (the historical failure was −600 000 ppm).
+
+## The hardware tests behind it
+
+`hardware_tests/test_timing_characterization_iio.py` runs on every
+labgrid evidence pass (the evidence verifier rejects skips):
+
+* `test_measured_timebase_matches_advertised_time_tick_hz` — this
+  measurement, asserted within tolerance.
+* the two staircase tests described in
+  {doc}`example-timed-gpio-staircase`, which extend the same idea from
+  "the counter runs at the advertised rate" to "scheduled commands
+  land at the advertised wall-clock instants".
+
+`tests/test_timing_helpers.py` covers the same code in pure
+simulation, including a fake scheduler whose real clock disagrees with
+its advertised one — the 2.5x lie reproduces (and is caught) in CI
+with no hardware attached.
+
+## Related pages
+
+* {doc}`example-timed-gpio-staircase` — the companion example: timed
+  GPIO bursts checked against wall-clock.
+* {doc}`nco-hop-poc` — where the 250-vs-100 MHz discovery happened.
+* {doc}`theory-device-time` — the device-time model the measurement
+  characterizes.
+* {doc}`mini2-hardware-runbook` — the rig this was captured on.

@@ -1,0 +1,119 @@
+Usage
+=====
+
+Descriptors
+-----------
+
+Create a descriptor with the command ID, target ID, timestamp, flags, sequence
+ID, and up to four 32-bit argument words. Target family constants such as
+``TargetFamily.GPIO`` are convenient for family-base targets. Board designs can
+also pass a raw integer subtarget such as ``target_id=0x0005``; the descriptor
+preserves the exact 16-bit wire value when packed.
+
+.. code-block:: python
+
+   from tick import CommandDescriptor, CommandID, Flag, TargetFamily
+
+   descriptor = CommandDescriptor(
+       command_id=CommandID.GPIO_WRITE,
+       target_id=0x0005,
+       timestamp_ticks=1_000_000,
+       flags=Flag.REPORT_COMPLETION | Flag.LATE_DROP,
+       sequence_id=7,
+       args=(0xFF, 0x01),
+   )
+
+   payload = descriptor.pack()
+   assert len(payload) == 48
+
+Timed Capture and Transmission
+------------------------------
+
+``CommandID.CAPTURE_ARM`` and ``CommandID.TRANSMIT_ARM`` release a buffer the
+host has already armed. The host creates the buffer through libiio, which leaves
+the ADI ``data_offload`` block waiting in its sync state, and the scheduled
+descriptor then pulses the gate line that releases it on the chosen tick.
+
+``args[0]`` is the gate index and ``args[1]`` is ``pulse_width_ticks``; pass
+``0`` to select the device default. The pulse is one-shot by design — the
+``sync_ext`` input is level-sensitive, so a latched gate would release every
+later burst as well.
+
+.. code-block:: python
+
+   from tick import CommandDescriptor, CommandID, Flag, TargetFamily
+
+   arm = CommandDescriptor(
+       command_id=CommandID.CAPTURE_ARM,
+       target_id=TargetFamily.CAPTURE,
+       timestamp_ticks=now_ticks + tick_hz // 5,
+       flags=Flag.REPORT_COMPLETION,
+       sequence_id=11,
+       args=(0, 0),
+   )
+
+The data-offload block must be in hardware sync mode first; see
+:doc:`command-interface` for the ``sync_config`` requirement.
+
+Repeating Tasks
+---------------
+
+Set ``Flag.REPEAT`` to keep one descriptor resident in one queue slot. The
+third argument is the total occurrence count (``0`` means indefinite) and the
+fourth is the nonzero period in device ticks. Completions retain the same
+``sequence_id`` and use ``detail`` as the zero-based occurrence index.
+
+.. code-block:: python
+
+   repeated_gpio = CommandDescriptor(
+       command_id=CommandID.GPIO_WRITE,
+       target_id=TargetFamily.GPIO,
+       timestamp_ticks=now_ticks + tick_hz // 10,
+       flags=Flag.REPEAT | Flag.REPORT_COMPLETION | Flag.LATE_EXECUTE_NOW,
+       sequence_id=12,
+       args=(0xFF, 0x5A, 10, tick_hz // 100),
+   )
+
+This executes ten times at a 10 ms period. A count of zero repeats until the
+queue is flushed or the device resets. Check ``Capability.REPEAT`` before
+submitting repeats to older bitstreams.
+
+Timed SPI Transaction
+---------------------
+
+``SPI_TRANSFER`` launches a mode-0, MSB-first FPGA-local transaction on its
+scheduled tick. ``args[0]`` carries the transmit word. ``args[1]`` packs the
+active-low chip-select index in bits 7:0, bit count in bits 15:8, and nonzero
+SCLK half-period in bits 31:16. Check ``Capability.SPI_TARGET`` first.
+
+.. code-block:: python
+
+   spi = CommandDescriptor(
+       command_id=CommandID.SPI_TRANSFER,
+       target_id=TargetFamily.SPI,
+       timestamp_ticks=now_ticks + tick_hz // 10,
+       flags=Flag.REPORT_COMPLETION | Flag.LATE_DROP,
+       sequence_id=13,
+       args=(0xA5, (5 << 16) | (8 << 8) | 2),
+   )
+
+The completion records the launch tick rather than the final SCLK edge. Keep
+at least ``2 * bit_count * half_period_ticks`` clocks between SPI launches.
+See :doc:`example-timed-spi-transaction` for a runnable model example.
+
+Scheduler Model
+---------------
+
+The scheduler preserves submission order for commands with identical
+timestamps and reports late, overflow, unsupported, and executed states.
+
+.. code-block:: python
+
+   from tick import Scheduler
+
+   scheduler = Scheduler(tick_hz=250_000_000, queue_depth=16)
+   scheduler.set_time(900_000)
+   scheduler.submit(descriptor)
+   completions = scheduler.advance_to(1_000_000)
+
+   assert completions[0].sequence_id == 7

@@ -1,0 +1,115 @@
+# Theory of operation — device time
+
+Every Tick command carries a 64-bit timestamp telling the FPGA when
+to fire. That timestamp is measured against a single device-time
+counter that the `axi_timed_command_scheduler` IP maintains in PL
+fabric. Everything else — descriptor ordering, late-policy decisions,
+completion `executed_timestamp_ticks` — references this one number.
+
+## Why the FPGA owns time
+
+Three things have to be true for "fire on tick T" to be meaningful:
+
+1. **Determinism** — the timestamp must be evaluated against a clock
+   that is not subject to OS scheduling or interrupt latency. Linux
+   `CLOCK_MONOTONIC`, while accurate over long intervals, is not.
+2. **Visibility on both sides** — host code reads the same counter the
+   IP compares against. Software pre-stages descriptors based on a
+   value it can observe.
+3. **Discipline** — the counter can be locked to an external reference
+   (PPS, 10 MHz, eventually PTP) so that several boards agree.
+
+Putting the counter in PL fabric is the simplest way to satisfy all
+three: it is clocked by the same fabric clock that drives the dispatch
+FSM, and it is exposed read/write via AXI-Lite at fixed register
+offsets (`REG_TIME_LO` / `REG_TIME_HI` / `REG_TICK_HZ`).
+
+## Counter shape
+
+* **Width:** 64 bits. At 250 MHz the rollover is ~2336 years; at
+  100 MHz it is ~5852 years. Roll-over is not a practical concern.
+* **Tick rate (`TIME_TICK_HZ`):** the AXI-Lite clock frequency
+  parameter on the IP, exposed via `REG_TICK_HZ` so host software can
+  convert seconds ↔ ticks without hard-coding the rate. Set per
+  bitstream — 100 MHz on the AD9081/ZCU102, ADALM-PLUTO and
+  ADRV9009-ZU11EG builds, which clock the IP from a 100 MHz AXI-Lite domain, and
+  50 MHz on the ADRV9009/ZC706 and ADRV9361-Z7035 builds, which derive a
+  50 MHz clock in the PL (the IP default is 250 MHz; see
+  {doc}`hdl-axi-timed-command-scheduler`).
+  The parameter must state the *real* clock: it once claimed 250 MHz
+  on the ZCU102 build while the counter ran at 100 MHz, and every
+  timed offset silently ran 2.5x long
+  (see {doc}`example-timebase-calibration`).
+* **Visibility:** every read of `current_time_ticks` returns an
+  atomic 64-bit snapshot reconstructed from the two 32-bit registers
+  the driver reads.
+
+## Epoch alignment via `pps_in`
+
+For multi-board or RF-synchronous applications it is not enough to
+read the same clock — every counter must hit the same value at the
+same wall-clock instant. Tick supports this with a two-step PPS
+epoch alignment:
+
+1. Software writes the desired epoch tick value to
+   `REG_TIME_EPOCH_LO` / `REG_TIME_EPOCH_HI`.
+2. Software strobes `arm_time_next_pps`.
+3. On the first rising edge of `pps_in` after the arm, the IP loads
+   the counter from the epoch value and asserts `time_aligned` (a
+   readable status bit).
+
+```{mermaid}
+sequenceDiagram
+    participant Host
+    participant Tick as Tick IP
+    participant PPS as pps_in
+    Host->>Tick: write_time_epoch(1_000_000_000)
+    Host->>Tick: arm_time_next_pps
+    Note over Tick: waiting for pps_in rising edge
+    PPS-->>Tick: rising edge
+    Tick->>Tick: counter := 1_000_000_000
+    Tick->>Tick: time_aligned := 1
+    Host->>Tick: read current_time_ticks  →  ~1_000_000_000 + δ
+```
+
+The Python model mirrors this with
+`write_time_epoch / arm_time_next_pps / pps_edge` so unit tests can
+walk through the same sequence without an actual PPS signal — see
+the HDL model simulation example in {doc}`examples`.
+
+## When PPS isn't available
+
+`pps_in` is a strict prerequisite for cross-board alignment but not
+for single-board operation. The counter is free-running from reset;
+software can pick any epoch by writing `REG_TIME` directly. For a
+single-Pluto fastlock-hop demo, the PPS hookup is optional — see the
+[PlutoSDR how-to](pluto-fastlock-hop.md).
+
+## What "device time = T" actually means
+
+A timestamp of `T` on a descriptor does **not** mean the command will
+fire `T - now` ticks from when software submitted it. It means: the
+command fires on the FIRST clock edge where `current_time_ticks >= T`.
+If software submits it late (the timestamp is already in the past at
+submit time) the dispatcher will:
+
+* Fire it on the next clock and report `Status.LATE_EXECUTED` if
+  `Flag.LATE_EXECUTE_NOW` is set.
+* Otherwise discard it and report `Status.LATE_DROPPED` — this is the
+  default, so `Flag.LATE_DROP` makes the drop policy explicit.
+
+See {doc}`example-scheduling-horizon` for this decision measured and
+plotted on real hardware.
+
+The Python model and the iverilog testbench exercise all three paths;
+see [theory-descriptor-lifecycle](theory-descriptor-lifecycle.md) for
+the lifecycle in detail.
+
+## Future direction
+
+The current prototype assumes a single PPS-disciplined fabric clock.
+A PTP-backed time authority (where the FPGA participates in IEEE 1588
+exchanges and disciplines the same counter) is the planned next step
+and is called out in {doc}`architecture-proposal` under "Timing
+Authority". Nothing about the descriptor wire contract changes when
+that hops in — only the source of `current_time_ticks` evolves.

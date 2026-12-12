@@ -1,0 +1,155 @@
+# HDL and Linux Integration Plan
+
+## HDL Integration
+
+### Starting Point
+
+Use the ADI AD9081-FMCA-EBZ ZCU102 HDL reference design as the base project.
+Keep the standard ADI receive and transmit data paths intact:
+
+- JESD204 deframer/framer
+- ADI transport peripherals
+- `util_adcfifo` and `util_dacfifo`
+- `axi_mxfe_rx_dma` and `axi_mxfe_tx_dma`
+- Existing clocking and reset structure
+- Existing Linux-visible IIO device behavior
+
+### New IP
+
+Add `axi_timed_command_scheduler` as a custom AXI-Lite peripheral.
+
+```{mermaid}
+graph TD
+    Interconnect[ad_cpu_interconnect] -->|S_AXI| IP[axi_timed_command_scheduler]
+
+    subgraph "Scheduler Internals"
+        IP --> Queue[Command FIFO]
+        IP --> Time[64-bit Counter]
+        Queue --> Match[Timestamp Matcher]
+        Time --> Match
+        Match --> Exec[Execution Logic]
+    end
+
+    Exec -->|GPIO| Pins[External Pins]
+    Exec -->|Marker| Capture[Capture Status]
+    Exec -->|Gate| DataPath[Stream Gates]
+```
+
+Recommended register regions:
+
+| Offset | Region |
+|---:|---|
+| `0x0000` | ID, version, feature bitmap |
+| `0x0010` | Control and reset |
+| `0x0020` | Time counter low/high and tick rate |
+| `0x0040` | PPS/reference status |
+| `0x0060` | Queue status and error counters |
+| `0x0080` | Descriptor push window for AXI-Lite bring-up |
+| `0x0100` | Completion pop window |
+
+Use a small FIFO first, such as 16 or 32 descriptors, because this is enough to
+prove late handling, overflow, ordering, and timing behavior without obscuring
+the core scheduler logic.
+
+### Clocking
+
+First prototype:
+
+- 10 MHz reference disciplines the relevant clocking tree.
+- PPS input aligns or resets scheduler epoch.
+- Scheduler counter runs on a stable fabric clock with a known tick rate.
+
+The scheduler's timing outputs must be synchronized into each target clock
+domain with explicit CDC handling. The status path back to AXI-Lite must also
+cross cleanly if the scheduler and processor interfaces use different clocks.
+
+### Hard-Timed Targets
+
+Bring up targets in this order:
+
+1. GPIO/test point output.
+2. Marker pulse captured by an ILA or simple status block.
+3. RX or TX stream gate at a wrapper boundary that does not disturb JESD link
+   state.
+4. AXI TDD sync/start, if the board design already includes or can safely add
+   AXI TDD.
+5. DDS/TX gate where the ADI design has a defined enable point.
+
+Avoid hard-wiring the first scheduler revision into AD9081 SPI/configuration
+state. That path should be introduced only after hard-timed FPGA-local behavior
+is measured.
+
+## Linux/IIO Integration
+
+### Driver Shape
+
+Add a small platform driver that binds to the scheduler's device-tree node and
+registers an IIO device named `axi-timed-command-scheduler`.
+
+The driver should expose:
+
+- Standard IIO attributes for time, queue, error, and capability status.
+- A binary queue submission interface for descriptors.
+- A binary completion interface for completion records.
+- Interrupt support for queue room or completion availability if useful; polling
+  is acceptable for the first prototype.
+
+### Device Tree Sketch
+
+```dts
+timed_command_scheduler: timed-command-scheduler@80010000 {
+    compatible = "adi,axi-timed-command-scheduler-1.0";
+    reg = <0x0 0x80010000 0x0 0x1000>;
+    clocks = <&zynqmp_clk 71>;
+    clock-names = "s_axi_aclk";
+    interrupts = <0 89 4>;
+    adi,time-tick-hz = <100000000>;
+};
+```
+
+Addresses, clock IDs, and interrupt numbers are placeholders. Assign them from
+the actual ADI block design address map.
+
+### libiio Client Tools
+
+Provide a small client package after the driver exists:
+
+- `tick-time`: print scheduler time and status.
+- `tick-schedule-gpio`: schedule a GPIO write at absolute ticks or now plus an
+  offset.
+- `tick-schedule-marker`: schedule a marker pulse.
+- `tick-schedule-stream-gate`: open or close a stream gate.
+
+Both `local:` and `ip:` libiio contexts should work because the scheduler is an
+ordinary IIO device from the client perspective.
+
+## AD9081/Control Experiments
+
+AD9081-related commands should be introduced as a separate capability class.
+
+Preferred path:
+
+- Pre-stage converter or datapath configuration through normal Linux/IIO
+  mechanisms.
+- Use scheduler-controlled FPGA signals to select, trigger, gate, or mark the
+  pre-staged state.
+- Report the capability as `pre-staged`, not `hard-timed`, unless the entire
+  state transition is executed inside deterministic FPGA logic.
+
+Software-mediated path:
+
+- Accept a scheduled notification or command intent.
+- Let Linux/driver code perform the libiio/SPI-side change.
+- Report measured software latency and jitter.
+- Mark the capability as `software-timed`.
+
+## Risk Register
+
+| Risk | Mitigation |
+|---|---|
+| Host submits commands too close to execution time | Start with 100 ms guard time and expose late counters |
+| FIFO overflow under bursty hop schedules | Expose depth/level/overflow and keep descriptor submission accountable |
+| Stream gate disrupts JESD or DMA framing | Insert gates at safe wrapper points and test RX/TX baseline after insertion |
+| Ambiguous timing guarantees for AD9081 attributes | Use explicit hard/pre-staged/software capability classes |
+| Cross-clock output pulses are missed | Use level/handshake synchronizers or pulse stretchers per target domain |
+| PPS/reference status is misinterpreted as full time sync | Expose separate `pps_present`, `ref10m_locked`, and `time_aligned` attributes |

@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="The axi_timed_command_scheduler Linux driver exposes the AXI Timed Command Scheduler IP IP as an industrial-I/O device. Software submits 48-byte command descriptors as a comma-separated word list via the command_descriptor write-only attribute and polls the completion_* attributes to track each submission through the one-entry completion window." name="description" />
+
+    <title>AXI Timed Command Scheduler Linux Driver &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Theory of operation — device time" href="theory-device-time.html" />
+    <link rel="prev" title="AXI Timed Command Scheduler IP" href="hdl-axi-timed-command-scheduler.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".rst">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">AXI Timed Command Scheduler Linux Driver</a><ul>
+<li><a class="reference internal" href="#supported-ip-cores">Supported IP Cores</a></li>
+<li><a class="reference internal" href="#status">Status</a></li>
+<li><a class="reference internal" href="#files">Files</a></li>
+<li><a class="reference internal" href="#overview">Overview</a></li>
+<li><a class="reference internal" href="#adding-linux-driver-support">Adding Linux driver support</a><ul>
+<li><a class="reference internal" href="#enabling-the-driver">Enabling the driver</a></li>
+<li><a class="reference internal" href="#adding-a-device-tree-entry">Adding a device tree entry</a><ul>
+<li><a class="reference internal" href="#required-properties">Required properties</a></li>
+<li><a class="reference internal" href="#optional-properties">Optional properties</a></li>
+<li><a class="reference internal" href="#device-tree-example">Device tree example</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#driver-testing">Driver testing</a><ul>
+<li><a class="reference internal" href="#iio-device-attributes">IIO device attributes</a><ul>
+<li><a class="reference internal" href="#read-only-state-and-counters">Read-only state and counters</a></li>
+<li><a class="reference internal" href="#stream-gate-map">Stream gate map</a></li>
+<li><a class="reference internal" href="#read-write-configuration">Read-write configuration</a></li>
+<li><a class="reference internal" href="#write-only-command-control">Write-only command / control</a></li>
+<li><a class="reference internal" href="#completion-read-window">Completion read window</a></li>
+<li><a class="reference internal" href="#example-shell-session">Example shell session</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#debug-attributes">Debug attributes</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#theory-of-operation">Theory of operation</a><ul>
+<li><a class="reference internal" href="#submitting-a-command">Submitting a command</a></li>
+<li><a class="reference internal" href="#completion-window-semantics">Completion window semantics</a></li>
+<li><a class="reference internal" href="#pps-time-alignment">PPS time alignment</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#register-map">Register map</a></li>
+<li><a class="reference internal" href="#related-drivers">Related drivers</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="axi-timed-command-scheduler-linux-driver">
+<h1>AXI Timed Command Scheduler Linux Driver<a class="headerlink" href="#axi-timed-command-scheduler-linux-driver" title="Link to this heading"></a></h1>
+<p>The <code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler</span></code> Linux driver exposes the
+<a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> IP as an industrial-I/O device.
+Software submits 48-byte command descriptors as a comma-separated word
+list via the <code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code> write-only attribute and polls the
+<code class="docutils literal notranslate"><span class="pre">completion_*</span></code> attributes to track each submission through the one-entry
+completion window.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is the Linux device driver documentation. For the HDL IP core it
+binds to — parameters, ports, and register map — see
+<a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a>. For the byte-exact descriptor
+and completion wire contract shared by the driver, the IP, and the
+Python model, see <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>.</p>
+</div>
+<section id="supported-ip-cores">
+<h2>Supported IP Cores<a class="headerlink" href="#supported-ip-cores" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 50.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Compatible string</p></th>
+<th class="head"><p>IP version</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">adi,axi-timed-command-scheduler-1.0</span></code></p></td>
+<td><p><a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> v1.0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="status">
+<h2>Status<a class="headerlink" href="#status" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 30.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Kernel</p></th>
+<th class="head"><p>Source</p></th>
+<th class="head"><p>Status</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ADI Linux <code class="docutils literal notranslate"><span class="pre">2023_r2_p1</span></code> (kernel <code class="docutils literal notranslate"><span class="pre">6.1.70-284114-g2e8908932dfd</span></code>)</p></td>
+<td><p>Out-of-tree (this repo)</p></td>
+<td><p>Validated end-to-end on ZCU102+AD9081 via labgrid place <code class="docutils literal notranslate"><span class="pre">mini2</span></code>;
+the full <code class="docutils literal notranslate"><span class="pre">hardware_tests</span></code> pytest suite passes and
+<code class="docutils literal notranslate"><span class="pre">verify_tick_evidence.py</span> <span class="pre">complete</span></code> reports
+<code class="docutils literal notranslate"><span class="pre">complete</span> <span class="pre">Tick</span> <span class="pre">evidence</span> <span class="pre">OK</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="files">
+<h2>Files<a class="headerlink" href="#files" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 50.0%" />
+<col style="width: 50.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Path</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/axi_timed_command_scheduler.c</span></code></p></td>
+<td><p>IIO platform driver: AXI-Lite ioremap, attribute show/store
+handlers, mutex-serialized register access.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/uapi/linux/tick_timed_command.h</span></code></p></td>
+<td><p>UAPI: descriptor / completion structs, command IDs, target
+families, flags, capability bits, status enum. Cross-validated
+against <code class="docutils literal notranslate"><span class="pre">src/tick/enums.py</span></code> by <code class="docutils literal notranslate"><span class="pre">tests/test_uapi_abi.py</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/dt-bindings/iio/adi,axi-timed-command-scheduler.yaml</span></code></p></td>
+<td><p>dt-schema binding (<code class="docutils literal notranslate"><span class="pre">compatible</span></code>, <code class="docutils literal notranslate"><span class="pre">reg</span></code>, <code class="docutils literal notranslate"><span class="pre">clocks</span></code>,
+<code class="docutils literal notranslate"><span class="pre">clock-names</span></code>, <code class="docutils literal notranslate"><span class="pre">adi,time-tick-hz</span></code>, optional <code class="docutils literal notranslate"><span class="pre">interrupts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">adi,stream-gate-map</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtsi</span></code></p></td>
+<td><p>Static include fragment for AD9081/ZCU102 board overlays.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtso</span></code></p></td>
+<td><p>Runtime device-tree overlay (compiles to <code class="docutils literal notranslate"><span class="pre">.dtbo</span></code>) — targets the
+<code class="docutils literal notranslate"><span class="pre">&amp;amba</span></code> label so it can be applied via configfs after the FPGA
+is programmed at runtime.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kernel/Kconfig</span></code> / <code class="docutils literal notranslate"><span class="pre">kernel/Makefile</span></code></p></td>
+<td><p>Out-of-tree build glue. The driver builds as
+<code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler.ko</span></code> and depends on <code class="docutils literal notranslate"><span class="pre">CONFIG_IIO</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading"></a></h2>
+<p>The IP holds a 64-bit device-time counter, a timestamp-ordered FIFO of
+command descriptors, and an AXI-Lite-visible completion window. The
+driver wires those three surfaces into IIO:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> and <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code> give software a stable
+device-clock reference for scheduling.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code> is a write-only text attribute that accepts the
+twelve 32-bit words of a packed 48-byte descriptor as a CSV; under the
+hood the store handler writes <code class="docutils literal notranslate"><span class="pre">REG_DESC_0..11</span></code> then strobes
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_*</span></code> attributes (sequence id, command id, target id,
+status, requested/executed timestamps, detail) plus <code class="docutils literal notranslate"><span class="pre">completion_ack</span></code>
+drain the one-entry completion window.</p></li>
+</ul>
+<p>Userspace clients submit a <code class="docutils literal notranslate"><span class="pre">CommandDescriptor</span></code> from <a class="reference internal" href="api.html#module-tick" title="tick"><code class="xref py py-mod docutils literal notranslate"><span class="pre">tick</span></code></a>, pack
+it to bytes, render those bytes as twelve hex words, and write them to
+<code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code>. The driver itself does not interpret command
+semantics; the IP enforces them.</p>
+</section>
+<section id="adding-linux-driver-support">
+<h2>Adding Linux driver support<a class="headerlink" href="#adding-linux-driver-support" title="Link to this heading"></a></h2>
+<section id="enabling-the-driver">
+<h3>Enabling the driver<a class="headerlink" href="#enabling-the-driver" title="Link to this heading"></a></h3>
+<p>Out-of-tree build against any kernel headers tree:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>/path/to/kernel/headers<span class="w"> </span><span class="nv">M</span><span class="o">=</span><span class="nv">$PWD</span>/kernel<span class="w"> </span>modules
+</pre></div>
+</div>
+<p>For the target-matching cross-build used by the labgrid hardware
+verification flow (matches vermagic <code class="docutils literal notranslate"><span class="pre">6.1.70-284114-g2e8908932dfd</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/build_adi_linux_tick_module.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--linux-dir<span class="w"> </span>/path/to/analogdevicesinc/linux<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--config<span class="w"> </span>/proc/config.gz<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--work-dir<span class="w"> </span>/tmp/tick-kbuild
+</pre></div>
+</div>
+<p>The script prepares the kernel build tree with the correct <code class="docutils literal notranslate"><span class="pre">LOCALVERSION</span></code>
+and cross-compiles <code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler.ko</span></code> in a Docker
+container.</p>
+<p>When merged in-tree, the Kconfig path is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Device Drivers
+  -&gt; Industrial I/O support
+     -&gt; Logic gates ([CONFIG_IIO_LOGIC])
+        &lt;M&gt; ADI AXI timed command scheduler ([CONFIG_AXI_TIMED_COMMAND_SCHEDULER])
+</pre></div>
+</div>
+</section>
+<section id="adding-a-device-tree-entry">
+<h3>Adding a device tree entry<a class="headerlink" href="#adding-a-device-tree-entry" title="Link to this heading"></a></h3>
+<section id="required-properties">
+<h4>Required properties<a class="headerlink" href="#required-properties" title="Link to this heading"></a></h4>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 72.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">compatible</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;adi,axi-timed-command-scheduler-1.0&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reg</span></code></p></td>
+<td><p>Single MMIO range; 4 KB is sufficient for the IP’s register
+window.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">clocks</span></code></p></td>
+<td><p>Single phandle to the clock driving <code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code>. The HZ value
+of this clock must match the IP’s <code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code> parameter.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock-names</span></code></p></td>
+<td><p>Must be <code class="docutils literal notranslate"><span class="pre">&quot;s_axi_aclk&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">adi,time-tick-hz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">u32</span></code> value equal to <code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code>. The driver does not use
+it directly (the IP reports the value via <code class="docutils literal notranslate"><span class="pre">REG_TICK_HZ</span></code>); it is
+a sanity-check that the DT and the synthesized IP agree.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="optional-properties">
+<h4>Optional properties<a class="headerlink" href="#optional-properties" title="Link to this heading"></a></h4>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 72.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">interrupts</span></code></p></td>
+<td><p>Single <code class="docutils literal notranslate"><span class="pre">GIC_SPI</span></code> interrupt specifier connected to the IP’s
+<code class="docutils literal notranslate"><span class="pre">command_irq</span></code> output. Without it, the host has to poll
+<code class="docutils literal notranslate"><span class="pre">completion_sequence_id</span></code> to find pending completions. With it,
+a future driver revision can publish a <code class="docutils literal notranslate"><span class="pre">poll()</span></code>-able fd.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">adi,stream-gate-map</span></code></p></td>
+<td><p>String list naming what the image wires to each stream gate bit
+(entry <em>k</em> is gate bit <em>k</em>, <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code> for an unwired bit), followed by
+presence-only role names. Exposed as the <code class="docutils literal notranslate"><span class="pre">stream_gate_map</span></code>
+attribute; see <a class="reference internal" href="#stream-gate-map">Stream gate map</a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="device-tree-example">
+<h4>Device tree example<a class="headerlink" href="#device-tree-example" title="Link to this heading"></a></h4>
+<p>Static include (built into a board DTS):</p>
+<div class="highlight-dts notranslate"><div class="highlight"><pre><span></span><span class="cm">/* hdl/projects/.../tick_ad9081_zcu102.tcl</span>
+<span class="cm">   maps the IP at PL address 0x40010000 ; the ZynqMP address</span>
+<span class="cm">   aperture exposes it as PS 0x80010000. */</span>
+
+<span class="nf">/</span><span class="cm"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nl">amba_pl</span><span class="p">:</span><span class="w"> </span><span class="nf">amba_pl</span><span class="cm"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nl">timed_command_scheduler</span><span class="p">:</span><span class="w"> </span><span class="nf">timed-command-scheduler</span><span class="o">@</span><span class="mi">80010000</span><span class="cm"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kr">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"adi,axi-timed-command-scheduler-1.0"</span><span class="p">;</span>
+<span class="w">            </span><span class="kr">reg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mh">0x0</span><span class="w"> </span><span class="mh">0x80010000</span><span class="w"> </span><span class="mh">0x0</span><span class="w"> </span><span class="mh">0x1000</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">            </span><span class="n">clocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;&amp;</span><span class="na">zynqmp_clk</span><span class="w"> </span><span class="mi">71</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">            </span><span class="n">clock-names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"s_axi_aclk"</span><span class="p">;</span>
+<span class="w">            </span><span class="n">adi</span><span class="p">,</span><span class="n">time-tick-hz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mi">100000000</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+<p>Runtime overlay (compiled with <code class="docutils literal notranslate"><span class="pre">dtc</span> <span class="pre">-&#64;</span> <span class="pre">-I</span> <span class="pre">dts</span> <span class="pre">-O</span> <span class="pre">dtb</span></code>):</p>
+<div class="highlight-dts notranslate"><div class="highlight"><pre><span></span><span class="cp">/dts-v1/</span><span class="p">;</span>
+<span class="cp">/plugin/</span><span class="p">;</span>
+
+<span class="o">&amp;</span><span class="nf">amba</span><span class="cm"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">#address-cells</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">#size-cells</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">    </span><span class="nl">timed_command_scheduler</span><span class="p">:</span><span class="w"> </span><span class="nf">timed-command-scheduler</span><span class="o">@</span><span class="mi">80010000</span><span class="cm"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kr">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"adi,axi-timed-command-scheduler-1.0"</span><span class="p">;</span>
+<span class="w">        </span><span class="kr">reg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mh">0x0</span><span class="w"> </span><span class="mh">0x80010000</span><span class="w"> </span><span class="mh">0x0</span><span class="w"> </span><span class="mh">0x1000</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">        </span><span class="n">clocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;&amp;</span><span class="na">zynqmp_clk</span><span class="w"> </span><span class="mi">71</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">        </span><span class="n">clock-names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"s_axi_aclk"</span><span class="p">;</span>
+<span class="w">        </span><span class="n">adi</span><span class="p">,</span><span class="n">time-tick-hz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="mi">100000000</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+</section>
+</section>
+</section>
+<section id="driver-testing">
+<h2>Driver testing<a class="headerlink" href="#driver-testing" title="Link to this heading"></a></h2>
+<section id="iio-device-attributes">
+<h3>IIO device attributes<a class="headerlink" href="#iio-device-attributes" title="Link to this heading"></a></h3>
+<p>The driver registers an IIO device named <code class="docutils literal notranslate"><span class="pre">axi-timed-command-scheduler</span></code>.
+All attributes are device-scope (no per-channel attrs) and mirror the IP
+register map one-for-one. Group them as follows.</p>
+<section id="read-only-state-and-counters">
+<h4>Read-only state and counters<a class="headerlink" href="#read-only-state-and-counters" title="Link to this heading"></a></h4>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code></p></td>
+<td><p>Current device-time counter (<code class="docutils literal notranslate"><span class="pre">REG_TIME_LO</span></code> + <code class="docutils literal notranslate"><span class="pre">REG_TIME_HI</span></code>)
+in ticks at <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code></p></td>
+<td><p>The tick rate in Hz reported by <code class="docutils literal notranslate"><span class="pre">REG_TICK_HZ</span></code> (typically
+100000000 on the AD9081/ZCU102 reference).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">queue_depth</span></code></p></td>
+<td><p>Static FIFO depth (<code class="docutils literal notranslate"><span class="pre">REG_QUEUE_STATUS</span></code> bits[15:8]).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">queue_level</span></code></p></td>
+<td><p>Number of descriptors currently in the FIFO
+(<code class="docutils literal notranslate"><span class="pre">REG_QUEUE_STATUS</span></code> bits[7:0]).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">late_count</span></code></p></td>
+<td><p>Saturating count of descriptors that hit the late path.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">overflow_count</span></code></p></td>
+<td><p>Saturating count of overflow events (FIFO full or completion
+window busy at report time).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">completion_valid</span></code></p></td>
+<td><p>1 while the completion window contains a record. Check it before
+reading any <code class="docutils literal notranslate"><span class="pre">completion_*</span></code> payload attribute; sequence ID 0 is valid.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pps_present</span></code></p></td>
+<td><p>1 while a synchronized PPS edge has arrived within the configured live
+timeout; it clears when PPS is lost.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pps_seen</span></code></p></td>
+<td><p>1 once a PPS edge has been detected since reset, including after
+<code class="docutils literal notranslate"><span class="pre">pps_present</span></code> clears.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">time_aligned</span></code></p></td>
+<td><p>1 after the first armed PPS edge loaded <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code>
+into <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">capability_bitmap</span></code></p></td>
+<td><p>Feature bitmap; see <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>. <code class="docutils literal notranslate"><span class="pre">0x1F</span></code> on the
+full 5-target slice (GPIO + PPS + MARKER + STREAM_GATE +
+AXI_TDD).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">stream_gate_map</span></code></p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">adi,stream-gate-map</span></code> list joined with commas. Present only
+when the device tree carries that property; see <a class="reference internal" href="#stream-gate-map">Stream gate map</a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="stream-gate-map">
+<h4>Stream gate map<a class="headerlink" href="#stream-gate-map" title="Link to this heading"></a></h4>
+<p>The register map says how many stream gates the IP has, not what the
+image connects them to: <code class="docutils literal notranslate"><span class="pre">capability_bitmap</span></code> can report the
+<code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> target on an image where no fabric block listens to a
+gate. The device tree of each image therefore names its wiring in
+<code class="docutils literal notranslate"><span class="pre">adi,stream-gate-map</span></code>, and the driver reports it verbatim:</p>
+<div class="highlight-dts notranslate"><div class="highlight"><pre><span></span><span class="n">adi</span><span class="p">,</span><span class="n">stream-gate-map</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"rx-dma"</span><span class="p">,</span><span class="w"> </span><span class="s">"tx-dma"</span><span class="p">,</span><span class="w"> </span><span class="s">"rx-mode"</span><span class="p">,</span><span class="w"> </span><span class="s">"tx-mode"</span><span class="p">,</span>
+<span class="w">                      </span><span class="s">"fhm-b"</span><span class="p">,</span><span class="w"> </span><span class="s">"tx-start-fullmask-only"</span><span class="p">;</span>
+</pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ iio_attr -d axi-timed-command-scheduler stream_gate_map
+rx-dma,tx-dma,rx-mode,tx-mode,fhm-b,tx-start-fullmask-only
+</pre></div>
+</div>
+<p>Gate roles take positions in order (bit 0 first). <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code> holds a bit
+that is not wired. Presence roles (<code class="docutils literal notranslate"><span class="pre">fhm-b</span></code>, <code class="docutils literal notranslate"><span class="pre">tx-start-fullmask-only</span></code>)
+take no bit and are listed after the gate roles. The driver does not
+validate role names. It treats the property as absent and logs an error
+if an entry is empty or contains a comma or whitespace, because such an
+entry would shift every later bit for a reader. Without the property the
+attribute does not exist, and readers treat that as “no gate wired”.
+libdatax derives its <code class="docutils literal notranslate"><span class="pre">RX_ARM</span></code>, <code class="docutils literal notranslate"><span class="pre">TX_ARM</span></code>, <code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> and chip-B
+<code class="docutils literal notranslate"><span class="pre">FHM_HOP</span></code> capabilities from this attribute.</p>
+</section>
+<section id="read-write-configuration">
+<h4>Read-write configuration<a class="headerlink" href="#read-write-configuration" title="Link to this heading"></a></h4>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code></p></td>
+<td><p>Tick value loaded into <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> when the next armed
+PPS edge fires. Reads back the staged value.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="write-only-command-control">
+<h4>Write-only command / control<a class="headerlink" href="#write-only-command-control" title="Link to this heading"></a></h4>
+<p>These attributes return <code class="docutils literal notranslate"><span class="pre">EACCES</span></code> on read (their sysfs mode is
+<code class="docutils literal notranslate"><span class="pre">--w-------</span></code>). <code class="docutils literal notranslate"><span class="pre">iio_attr</span> <span class="pre">-d</span> <span class="pre">&lt;device&gt;</span> <span class="pre">&lt;attr&gt;</span></code> will print
+<code class="docutils literal notranslate"><span class="pre">ERROR:</span> <span class="pre">Permission</span> <span class="pre">denied</span> <span class="pre">(13)</span></code> on stdout but the <em>write</em> still takes
+effect — the harmless readback failure is a libiio side-effect.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code></p></td>
+<td><p>Write any value to set <code class="docutils literal notranslate"><span class="pre">CONTROL.ARM_TIME_NEXT_PPS</span></code>. Self-
+clears after the next PPS edge loads <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">flush_queue</span></code></p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">1</span></code> to discard all queued commands, including retained
+indefinite repeat series. A pending completion is not discarded.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code></p></td>
+<td><p>Write a CSV of twelve 32-bit hex words representing a packed
+48-byte <code class="docutils literal notranslate"><span class="pre">tick_cmd_desc</span></code> (see <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>). The
+store handler writes <code class="docutils literal notranslate"><span class="pre">REG_DESC_0..11</span></code> then strobes
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">completion_ack</span></code></p></td>
+<td><p>Write any value to pop the pending completion and free the
+one-entry completion window.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="completion-read-window">
+<h4>Completion read window<a class="headerlink" href="#completion-read-window" title="Link to this heading"></a></h4>
+<p>All of these return 0 when <code class="docutils literal notranslate"><span class="pre">completion_valid</span></code> is clear (no pending
+completion). When valid, they reflect the pending record. The host should
+read all required fields before writing <code class="docutils literal notranslate"><span class="pre">completion_ack</span></code> because the
+ack atomically clears the window.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">completion_sequence_id</span></code></p></td>
+<td><p>32-bit <code class="docutils literal notranslate"><span class="pre">sequence_id</span></code> from the descriptor that produced this
+completion.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">completion_command_id</span></code></p></td>
+<td><p>16-bit command ID echoed from the descriptor.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">completion_target_id</span></code></p></td>
+<td><p>16-bit target ID echoed from the descriptor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">completion_requested_timestamp_ticks</span></code></p></td>
+<td><p>64-bit timestamp requested in the descriptor.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">completion_executed_timestamp_ticks</span></code></p></td>
+<td><p>64-bit tick on which the command actually ran. Zero for
+non-executed statuses (<code class="docutils literal notranslate"><span class="pre">LATE_DROPPED</span></code> etc.).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">completion_status</span></code></p></td>
+<td><p>One of <code class="docutils literal notranslate"><span class="pre">EXECUTED</span></code> (0), <code class="docutils literal notranslate"><span class="pre">LATE_EXECUTED</span></code> (1), <code class="docutils literal notranslate"><span class="pre">LATE_DROPPED</span></code>
+(2), <code class="docutils literal notranslate"><span class="pre">OVERFLOW</span></code> (3), <code class="docutils literal notranslate"><span class="pre">UNSUPPORTED</span></code> (4), <code class="docutils literal notranslate"><span class="pre">BAD_DESCRIPTOR</span></code>
+(5), or <code class="docutils literal notranslate"><span class="pre">REPEAT_OVERFLOW</span></code> (6).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">completion_detail</span></code></p></td>
+<td><p>Zero for one-shot commands. Repeating commands report their zero-based
+occurrence index.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="example-shell-session">
+<h4>Example shell session<a class="headerlink" href="#example-shell-session" title="Link to this heading"></a></h4>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># readback after the four-hop NCO PoC runs:
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler current_time_ticks
+13971649534
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler time_tick_hz
+100000000
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler queue_depth
+16
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler capability_bitmap
+0x0000001f
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler completion_sequence_id
+40960
+$ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler completion_status
+0
+</pre></div>
+</div>
+</section>
+</section>
+<section id="debug-attributes">
+<h3>Debug attributes<a class="headerlink" href="#debug-attributes" title="Link to this heading"></a></h3>
+<p>The driver does not currently expose its own <code class="docutils literal notranslate"><span class="pre">direct_reg_access</span></code>
+node (the IP’s full register window is already covered by the
+attributes above). The companion <a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a>
+<code class="docutils literal notranslate"><span class="pre">CONTROL</span></code> register’s <code class="docutils literal notranslate"><span class="pre">FLUSH_QUEUE</span></code> and <code class="docutils literal notranslate"><span class="pre">RESET_COUNTERS</span></code> bits are
+also not yet exposed as attributes; the
+<a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> runbook documents the one-line <code class="docutils literal notranslate"><span class="pre">busybox</span> <span class="pre">devmem</span></code>
+incantation that hits them directly for now, and exposing a <code class="docutils literal notranslate"><span class="pre">control</span></code>
+attribute is a planned follow-up.</p>
+</section>
+</section>
+<section id="theory-of-operation">
+<h2>Theory of operation<a class="headerlink" href="#theory-of-operation" title="Link to this heading"></a></h2>
+<section id="submitting-a-command">
+<h3>Submitting a command<a class="headerlink" href="#submitting-a-command" title="Link to this heading"></a></h3>
+<ol class="arabic simple">
+<li><p>Build a <code class="xref py py-class docutils literal notranslate"><span class="pre">tick.CommandDescriptor</span></code> with the desired
+<code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span></code> (absolute, in units of <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code>),
+<code class="docutils literal notranslate"><span class="pre">command_id</span></code>, <code class="docutils literal notranslate"><span class="pre">target_id</span></code>, <code class="docutils literal notranslate"><span class="pre">flags</span></code>, <code class="docutils literal notranslate"><span class="pre">sequence_id</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">args</span></code>.</p></li>
+<li><p>Pack it to 48 bytes via <code class="xref py py-meth docutils literal notranslate"><span class="pre">tick.CommandDescriptor.pack()</span></code>.</p></li>
+<li><p>Render the 48 bytes as twelve 32-bit hex words (little-endian) and
+write the comma-separated string to <code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code>.</p></li>
+<li><p>The driver acquires its mutex, writes <code class="docutils literal notranslate"><span class="pre">REG_DESC_0..11</span></code> and
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>, and returns.</p></li>
+</ol>
+</section>
+<section id="completion-window-semantics">
+<h3>Completion window semantics<a class="headerlink" href="#completion-window-semantics" title="Link to this heading"></a></h3>
+<p>There is exactly one host-visible completion slot. A reported
+completion stays pending until the host writes <code class="docutils literal notranslate"><span class="pre">completion_ack</span></code>;
+during that window, additional reported commands wait in the queue and
+unreported commands execute but do not publish. The <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>
+documents the full set of outcomes when the window is busy.</p>
+<p>For polling-based hosts, the typical loop is:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommandDescriptor</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span> <span class="n">Status</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">submit_and_wait</span><span class="p">(</span><span class="n">scheduler</span><span class="p">,</span> <span class="n">descriptor</span><span class="p">:</span> <span class="n">CommandDescriptor</span><span class="p">,</span> <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
+    <span class="n">write_csv</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">pack_csv</span><span class="p">())</span>   <span class="c1"># to command_descriptor</span>
+    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">timeout_s</span>
+    <span class="k">while</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">deadline</span><span class="p">:</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_sequence_id"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">seen</span> <span class="o">==</span> <span class="n">descriptor</span><span class="o">.</span><span class="n">sequence_id</span><span class="p">:</span>
+            <span class="n">status</span> <span class="o">=</span> <span class="n">Status</span><span class="p">(</span><span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_status"</span><span class="p">))</span>
+            <span class="n">executed</span> <span class="o">=</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_executed_timestamp_ticks"</span><span class="p">)</span>
+            <span class="n">write_attr</span><span class="p">(</span><span class="s2">"completion_ack"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">status</span><span class="p">,</span> <span class="n">executed</span>
+        <span class="k">if</span> <span class="n">seen</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># Stale or out-of-order; drain it.</span>
+            <span class="n">write_attr</span><span class="p">(</span><span class="s2">"completion_ack"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.05</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">TimeoutError</span>
+</pre></div>
+</div>
+</section>
+<section id="pps-time-alignment">
+<h3>PPS time alignment<a class="headerlink" href="#pps-time-alignment" title="Link to this heading"></a></h3>
+<p>To start the scheduler on a PPS-aligned epoch (e.g. nanosecond-zero of a
+GPSDO PPS pulse):</p>
+<ol class="arabic simple">
+<li><p>Write the desired epoch tick value to <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code>.</p></li>
+<li><p>Write any value to <code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code>.</p></li>
+<li><p>Wait for <code class="docutils literal notranslate"><span class="pre">time_aligned</span></code> to read 1 (the next rising edge of the
+<code class="docutils literal notranslate"><span class="pre">pps_in</span></code> synchronizer chain after arming has loaded the epoch).</p></li>
+<li><p>Subsequent reads of <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> are PPS-aligned.</p></li>
+</ol>
+</section>
+</section>
+<section id="register-map">
+<h2>Register map<a class="headerlink" href="#register-map" title="Link to this heading"></a></h2>
+<p>The driver does not expose individual registers as separate attributes
+beyond the set documented above; the underlying IP register window is
+described in full in <a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> (<code class="docutils literal notranslate"><span class="pre">REG_ID</span></code>,
+<code class="docutils literal notranslate"><span class="pre">REG_VERSION</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_FEATURES</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_CONTROL</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_TIME_*</span></code>,
+<code class="docutils literal notranslate"><span class="pre">REG_TICK_HZ</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_PPS_STATUS</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_QUEUE_STATUS</span></code>,
+<code class="docutils literal notranslate"><span class="pre">REG_LATE_COUNT</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_OVERFLOW_COUNT</span></code>,
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_0..REG_DESC_PUSH</span></code>, <code class="docutils literal notranslate"><span class="pre">REG_COMP_0..REG_COMP_POP</span></code>).</p>
+</section>
+<section id="related-drivers">
+<h2>Related drivers<a class="headerlink" href="#related-drivers" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">axi-ad9081-tx-hpc</span></code> / <code class="docutils literal notranslate"><span class="pre">axi-ad9081-rx-hpc</span></code> — the converter IIO
+cores whose NCO profile-select GPIO inputs the Tick scheduler drives
+in <a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a>. Configure the chip via the rx-hpc debugfs
+<code class="docutils literal notranslate"><span class="pre">direct_reg_access</span></code> interface (see
+<code class="docutils literal notranslate"><span class="pre">examples/configure_ad9081_ffh_gpio.py</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">axi-tdd</span></code> — the ADI AXI Time Division Duplex IP that the Tick
+scheduler can drive via its <code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code> and <code class="docutils literal notranslate"><span class="pre">tdd_start_o</span></code>
+outputs (<code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code> command family).</p></li>
+</ul>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> — Companion HDL IP.</p></li>
+<li><p><a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a> — Descriptor / completion wire contract.</p></li>
+<li><p><a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> — End-to-end PoC validating the driver against
+real hardware.</p></li>
+<li><p><a class="reference internal" href="mini2-hardware-runbook.html"><span class="doc">mini2 Hardware Runbook</span></a> — Lab-tested deployment runbook
+(Kuiper runtime-overlay path on labgrid place <code class="docutils literal notranslate"><span class="pre">mini2</span></code>).</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="hdl-axi-timed-command-scheduler.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">AXI Timed Command Scheduler IP</a>
+    <a href="theory-device-time.html" title="Next document (Alt+Shift+RightArrow)" class="next">Theory of operation — device time</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+policy                  : execute-now
+submission latency      : median 0.2 ms/write, max 0.3 ms; burst 0.00 s
+far-future threshold    : 9 ms (all on time: True)
+safe horizon (measured) : 100.0 ms; first late at 0.0 ms
+lead_ms   status         skew_us
+    4000  EXECUTED              0.0
+    3000  EXECUTED              0.0
+    2000  EXECUTED              0.0
+    1500  EXECUTED              0.0
+    1000  EXECUTED              0.0
+     600  EXECUTED              0.0
+     300  EXECUTED              0.0
+     100  EXECUTED              0.0
+       0  LATE_EXECUTED      5383.1
+    -100  LATE_EXECUTED    103875.4
+    -300  LATE_EXECUTED    302353.9
+    -600  LATE_EXECUTED    600769.4
+PASS: far-future commands landed on time; past-due commands went late as policy dictates

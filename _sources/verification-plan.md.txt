@@ -1,0 +1,223 @@
+# Verification Plan
+
+## Baseline Bring-Up
+
+Before adding scheduler behavior, verify the unmodified ADI reference design:
+
+- ZCU102 boots the AD9081-FMCA-EBZ image.
+- libiio `local:` context shows the expected AD9081, DMA, and support devices.
+- Remote `ip:` context works through `iiod`.
+- JESD204 links report healthy status.
+- RX buffer capture succeeds.
+- TX buffer playback succeeds.
+- Basic AD9081 attributes can be read and written.
+
+Record immediate libiio control latency and jitter for a representative
+attribute write. This is the comparison baseline for scheduled FPGA-local
+commands.
+
+## Scheduler Unit Tests
+
+These tests can run in simulation or against an HDL testbench:
+
+| Test | Expected Result |
+|---|---|
+| Counter increments at configured tick rate | 64-bit time advances monotonically |
+| PPS arm/load | Epoch loads on the selected PPS edge |
+| Future command | Command dispatches at requested timestamp |
+| Past command with drop policy | Completion reports late-dropped and output does not fire |
+| Past command with execute-now policy | Completion reports late-executed |
+| Same-timestamp commands | Commands execute in submission order |
+| FIFO full | New command is rejected and overflow counter increments |
+| Bad descriptor | Command is rejected with bad-descriptor status |
+| Unsupported command/target | Command is rejected with unsupported status |
+
+## Hardware Acceptance Tests
+
+### GPIO Edge
+
+Schedule a GPIO edge at `now + 100 ms`. Measure the edge against the
+PPS-disciplined reference with a scope or time interval counter.
+
+Pass criteria:
+
+- Edge occurs within the expected FPGA clock/tick tolerance after accounting for
+  output synchronization.
+- Completion record reports executed.
+- Late and overflow counters do not increment.
+
+### Same-Timestamp Ordering
+
+Submit several GPIO or marker commands with identical timestamps.
+
+Pass criteria:
+
+- Observed output order matches submission order.
+- Completion records preserve `sequence_id` order.
+
+### Late Command
+
+Submit a command with `timestamp_ticks < current_time_ticks`.
+
+Pass criteria:
+
+- Drop policy produces no output and increments late count.
+- Execute-now policy produces immediate output and reports late-executed.
+
+### FIFO Overflow
+
+Fill the command FIFO and submit one additional descriptor.
+
+Pass criteria:
+
+- Extra descriptor is rejected.
+- `overflow_count` increments.
+- Previously accepted descriptors still execute correctly.
+
+### Marker in Captured Samples
+
+Schedule a marker or stream-gate event and capture samples around the event.
+
+Pass criteria:
+
+- Marker/gate transition aligns to the expected scheduler timestamp within the
+  documented hard-timed tolerance.
+- Captured buffer metadata or sideband marker can be correlated with scheduler
+  time.
+
+### Baseline Preservation
+
+After inserting the scheduler, repeat the standard AD9081/ZCU102 checks:
+
+- JESD links still come up.
+- RX capture still works.
+- TX playback still works.
+- Existing libiio AD9081 controls still work.
+
+## AD9081-Specific Tests
+
+For each AD9081/control command experiment:
+
+- State the advertised timing class: hard-timed, pre-staged, or software-timed.
+- Measure latency from scheduled timestamp to observable effect.
+- Measure jitter over repeated trials.
+- Report whether the command path uses FPGA logic, a pre-staged trigger, or
+  Linux/driver/SPI software execution.
+
+Do not combine these results with FPGA-local hard-timed results. They answer
+different timing questions.
+
+## Evidence to Capture
+
+- HDL commit/hash or source snapshot.
+- Linux kernel/devicetree commit/hash or source snapshot.
+- Local HDL evidence directory from `scripts/run_local_hdl_checks.sh`,
+  captured by the final evidence runner. Preserve
+  `local-hdl/local-hdl-checks.log` plus `local-hdl/summary.txt` with
+  `commit=<tick commit>`, `iverilog_version=<version>`, and
+  `vvp_version=<version>`. Validate it with
+  `scripts/verify_tick_evidence.py local-hdl /path/to/final-evidence/local-hdl`.
+- Full AD9081/ZCU102 HDL evidence directory from
+  `scripts/build_adi_hdl_tick.sh`, including
+  `ad9081_fmca_ebz_zcu102.bit` and the `summary.txt` provenance lines
+  `bitstream_artifact=ad9081_fmca_ebz_zcu102.bit` and
+  `bitstream_sha256=<sha256>`.
+- Hardware smoke evidence directory from
+  `hardware_tests/run_zcu102_hardware_tests.sh`, captured with
+  `ADI_HDL_EVIDENCE_DIR` pointing at the verified HDL evidence directory.
+- Boot log excerpt showing scheduler driver probe.
+- `iio_info` excerpt showing `axi-timed-command-scheduler`.
+- Scope or logic analyzer captures for GPIO/marker tests.
+- Command submission logs with `sequence_id`, timestamp, and completion status.
+- RX/TX buffer test logs before and after scheduler insertion.
+
+Validate the final evidence pair with:
+
+```bash
+scripts/verify_tick_evidence.py complete \
+  /path/to/final-evidence/local-hdl \
+  /path/to/tick-adi-hdl-build \
+  /path/to/tick-hardware-run
+```
+
+This runs the individual local-HDL, ADI HDL, and hardware evidence checks, then
+verifies that the Tick commit, ADI HDL checkout commit, and AD9081/ZCU102
+bitstream artifact match between the ADI HDL and hardware evidence
+directories.
+
+Before starting the final evidence run on a lab host, check that the required
+tools, ADI HDL checkout, and target configuration are visible. The final build
+gate expects Vivado 2025.1 with ZCU102 part support for
+`xczu9eg-ffvb1156-2-e`, because the integration targets ADI HDL
+`hdl_2026_r1`.
+
+```bash
+scripts/check_tick_final_prereqs.py \
+  --adi-hdl-checkout /path/to/analogdevicesinc/hdl \
+  --local-hdl-evidence-dir /path/to/final-evidence/local-hdl \
+  --target-host zcu102-hostname \
+  --target-user root
+```
+
+If the local HDL checks were captured separately, pass
+``--local-hdl-evidence-dir /path/to/final-evidence/local-hdl`` or set
+`LOCAL_HDL_EVIDENCE_DIR`; the checker validates the local structure/simulation
+log and rejects evidence from a different Tick commit.
+After the Vivado build evidence exists, add
+``--adi-hdl-evidence-dir /path/to/tick-adi-hdl-build`` to validate that it is
+full bitstream evidence before starting the hardware smoke run.
+The target user can also be supplied through `TICK_TARGET_USER`; the checker
+uses batch SSH, so host keys must already be trusted and the selected user must
+authenticate without an interactive password prompt.
+For lab images that expose password SSH instead of a preloaded key, set
+`TICK_TARGET_PASSWORD`; the prerequisite checker and hardware runner use it for
+target SSH/SCP only.
+The checker also validates the kernel module build directory. By default it
+uses the target `uname -r` and expects `/lib/modules/<target-release>/build` on
+the lab host; set `KERNEL_BUILD_DIR` to a matching prepared kernel build tree
+when the target headers are stored elsewhere. If the scheduler module has
+already been built for the exact target kernel, set `TICK_KERNEL_MODULE_PATH`
+to that `axi_timed_command_scheduler.ko` artifact to skip the local module
+build directory check. The checker validates the module `vermagic` against
+the target `uname -r` before accepting the artifact.
+For the ADI Kuiper image observed with kernel
+`6.1.70-284114-g2e8908932dfd`, prepare that build tree from ADI Linux tag
+`2023_r2_p1` using:
+
+```bash
+scripts/fetch_tick_target_config.py \
+  --target root@zcu102-hostname \
+  --output /path/to/target-proc-config.gz
+
+scripts/prepare_adi_linux_kernel_tree.py \
+  --linux-dir /path/to/analogdevicesinc/linux-2023_r2_p1 \
+  --build-dir /path/to/tick-kernel-build-2023_r2_p1 \
+  --config /path/to/target-proc-config.gz \
+  --cross-compile aarch64-xilinx-linux-
+export KERNEL_BUILD_DIR=/path/to/tick-kernel-build-2023_r2_p1
+```
+
+If Docker is available, build a matching prebuilt module artifact without
+installing the AArch64 cross compiler on the host:
+
+```bash
+scripts/build_adi_linux_tick_module.sh \
+  --linux-dir /path/to/analogdevicesinc/linux-2023_r2_p1 \
+  --config /path/to/target-proc-config.gz \
+  --work-dir /path/to/tick-kernel-module-build
+export TICK_KERNEL_MODULE_PATH=/path/to/tick-kernel-module-build/axi_timed_command_scheduler.ko
+```
+
+The full sequence can also be run as a single orchestrated command:
+
+```bash
+scripts/run_tick_final_evidence.sh \
+  --adi-hdl-checkout /path/to/analogdevicesinc/hdl \
+  --target-host zcu102-hostname \
+  --target-user root \
+  --evidence-root /path/to/final-evidence
+```
+
+Use ``--dry-run`` to print the local HDL check, local-HDL evidence verifier,
+prerequisite check, ADI HDL build, hardware smoke, and complete evidence
+verifier commands without executing them.

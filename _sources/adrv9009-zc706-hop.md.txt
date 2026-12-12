@@ -1,0 +1,161 @@
+# ADRV9009 on ZC706 (`nemo`) — hardware-validated ADRV9009 target
+
+This how-to covers Tick on the **ADRV9009** (Talise) on the **ZC706**
+carrier — labgrid place `nemo`, which boots on demand through the lab
+coordinator. The dual-Talise
+[ADRV9009-ZU11EG](adrv9009-zu11eg-bringup.md) (place `tron`) is now
+also hardware-validated, via a JTAG production boot.
+
+```{note}
+**Validated (scheduler, timed GPIO) on real silicon, and in CI.** The workflow
+`zc706-repeat-hil.yml` builds the `hdl_2026_r1` bitstream, loads it at runtime on the
+stock Kuiper card on `nemo`, and runs the finite-repeat test. It passed on `main` at
+`f076cba`
+([run 46456331252](https://github.com/tfcollins/tick/actions/runs/46456331252)), and
+`support.json` lists ADRV9009/ZC706 timed GPIO as validated (tier 2) on that workflow.
+Tick runs on a **50 MHz** PL timebase here, not 100 MHz. The Talise FHM *hop* on this
+board is still planned (tracked in
+[datax_sdk_sdr#11](https://github.com/tfcollins/datax_sdk_sdr/issues/11)).
+```
+
+## Prerequisites
+
+* Labgrid place `nemo` (ADRV9009 on ZC706, Zynq-7045), booted from its stock Kuiper
+  `2023_R2_P1` SD card. The SD card is never written.
+* ADI `hdl` checkout on `hdl_2026_r1` and Vivado 2025.1 (the workflow builds on the
+  `nemo` self-hosted runner).
+* A 32-bit ARMv7 cross toolchain and an `adi-linux` tree at the Kuiper kernel commit
+  (`6.1.70-284114-g2e8908932dfd`). Kuiper 2023_R2_P1 ships one Zynq-7000 kernel, so the
+  module is built against the committed
+  `ci/lablp/kuiper-2023_r2_p1-zynq-adrv9361-z7035.config.gz`.
+* `bootgen` (for the byte-swapped `.bin`), `dtc`, and for the CI path `labgrid` with
+  the pinned `labgrid-plugins` (`labgrid-plugins.lock`).
+
+## What this target validates
+
+The Tick scheduler is inserted on the ZC706 ADRV9009 reference design
+(`projects/adrv9009/zc706`) purely on AXI-Lite. The board-agnostic
+timing examples then validate it on real hardware over the network IIO
+context — no external pin required:
+
+* {doc}`example-timebase-calibration` — the measured tick rate matches
+  the advertised `time_tick_hz` (50 MHz, FCLK_CLK0 divided by two in the PL).
+* {doc}`example-timed-gpio-staircase` — timed `GPIO_WRITE`s execute on
+  their exact ticks with zero skew, and the wall-clock span tracks the
+  schedule.
+* {doc}`example-scheduling-horizon` — submission latency and the
+  late-policy boundary on this board.
+
+## Integration
+
+The [integration TCL](https://github.com/tfcollins/tick/blob/main/hdl/projects/adrv9009/zc706/tick_adrv9009_zc706.tcl)
+drops the scheduler in at block-design address **0x7C460000** (free,
+above the ADRV9009 DMAs), IRQ **ps-14**. The scheduler runs on its own
+**50 MHz** timebase, made in the PL from FCLK0 (`sys_cpu_clk`, 100 MHz) by a clock
+wizard and reached through an asynchronous AXI-Lite clock converter, as on the
+[ADRV9361-Z7035](adrv9361z7035-tick.md). With retained-slot repeats the scheduler
+does not close timing at 100 MHz on this Z7045 -2 either (hdl_2026_r1 build of
+2026-11-30: WNS −0.642 ns, every failing path inside the scheduler). The
+earlier hand validation (`hdl_2023_r2`; timebase measured 99.9975 MHz, −25 ppm,
+and the core scheduler tests passed) ran a 100 MHz Tick. The 50 MHz results recorded here are
+from the finite-repeat test only.
+This is a Zynq-7000 design, so the driver uses the PL address directly
+(no ZynqMP aperture) — the [devicetree
+fragment](https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.dtsi)
+carries `reg = <0x7c460000 0x1000>` (single-cell, like the base ZC706
+adrv9009 DMAs).
+
+The scheduler's timed outputs are left internal for this build: the
+validation path is entirely over AXI, so nothing needs to reach a pin.
+
+## Bring-up on `nemo`
+
+```bash
+# (1) Patch an ADI hdl_2026_r1 checkout (Vivado 2025.1) and build the ZC706 bitstream:
+python3 scripts/prepare_adi_hdl_adrv9009_zc706.py /path/to/adi-hdl
+scripts/build_adi_hdl_tick_adrv9009_zc706.sh /path/to/adi-hdl   # -> adrv9009_zc706.bit
+
+# (2) Cross-build the 32-bit ARMv7 module against the target's kernel:
+scripts/build_adi_linux_tick_module.sh --arch arm \
+  --linux-dir /path/to/adi-linux --config <nemo /proc/config.gz> --work-dir /tmp/tick-kbuild-armhf
+
+# (3) The Zynq-7000 FPGA manager wants a byte-swapped .bin, not a raw .bit:
+bootgen -image tick.bif -arch zynq -process_bitstream bin   # -> adrv9009_zc706.bit.bin
+
+# (4) Boot nemo through labgrid, then on the target:
+#   echo tick-zc706.bin > /sys/class/fpga_manager/fpga0/firmware   # program PL
+#   cat tick-zc706.dtbo > /sys/kernel/config/device-tree/overlays/tick/dtbo   # add node
+#   insmod axi_timed_command_scheduler.ko ; systemctl restart iiod
+
+# (5) Validate over the network IIO context:
+TICK_IIO_URI=ip:<nemo-host> python3 examples/timebase_calibration_plot.py
+TICK_IIO_URI=ip:<nemo-host> python3 examples/timed_gpio_staircase_plot.py
+TICK_IIO_URI=ip:<nemo-host> python3 examples/scheduling_horizon_plot.py
+```
+
+Key Zynq-7000 specifics learned on `nemo`: the FPGA manager (`Xilinx
+Zynq FPGA Manager`) rejects a raw `.bit` ("could not find a sync word")
+and needs a **byte-swapped `.bin`**; the runtime overlay targets the
+`fpga-axi@0` node (label `fpga_axi`, single address/size cells); and
+the module is **32-bit ARMv7** (`ARCH=arm`, same as PlutoSDR, not the
+ARMv8 ZCU102/ZU11EG module). The kernel is the same ADI 2023_r2_p1
+commit as the aarch64 targets, so the vermagic matches. See the
+[devicetree README](https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.README.md)
+and the runtime overlay
+[`zynq-zc706-adrv9009-tick-scheduler.dtso`](https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.dtso).
+
+## Talise FHM (frequency hopping) — planned
+
+The ADRV9009 GPIO pins (`adrv9009_gpio_00..18`) are already routed to
+FMC in the ZC706 `system_top.v`, so wiring the Talise FHM trigger is
+more direct here than on `tron`: externalize a `gpio_out` slice, mux it
+onto one `adrv9009_gpio_*` net, and set the adrv9009 node's
+`adi,fhm-config-fhm-gpio-pin` to the matching Talise ARM GPIO with FHM
+in `TAL_FHM_GPIO_MODE` (a low-to-high pulse triggers a hop). The
+scheduler is validated first; the hop is the next milestone
+([datax_sdk_sdr#11](https://github.com/tfcollins/datax_sdk_sdr/issues/11)).
+
+## Repeat HIL in CI
+
+`.github/workflows/zc706-repeat-hil.yml` builds the exact-part bitstream on nemo,
+cross-builds the 32-bit ARMv7 module, and books the board through labgrid (`adi-lg
+request --part adrv9009 --carrier zc706 --power-down`). On the stock Kuiper card,
+`scripts/zc706_tick_runtime_load.sh` loads the byte-swapped `.bin` through the FPGA
+manager, applies the overlay and inserts the module, then the finite-repeat test
+(`test_can_execute_three_occurrence_gpio_repeat`) runs and
+`scripts/verify_tick_evidence.py zc706-repeat` checks the evidence. The SD card is
+never written, and a power cycle restores stock Kuiper.
+
+The PL reload resets the ADRV9009's JESD204 link, so only the scheduler is under test
+here; the transceiver devices are not required after the load. The module is built
+against the lablp kernel config: Kuiper 2023_R2_P1 ships one Zynq-7000 kernel, and the
+verifier fails the run if the board's `/proc/config.gz` ever differs.
+
+A hand run of the same scripts on `nemo` on 2026-11-30 passed: the FPGA manager loaded
+the 50 MHz bitstream (WNS +0.085 ns), the scheduler probed at 50 MHz with queue depth
+16, and the repeat test passed.
+
+### Reproduce
+
+```bash
+# Run the CI job on main (the workflow has no inputs; it also runs on every push to main):
+gh workflow run zc706-repeat-hil.yml -R tfcollins/tick --ref main
+gh run list -R tfcollins/tick --workflow zc706-repeat-hil.yml --limit 3
+
+# Local checks that need no board (the workflow contract and the evidence verifier):
+python -m pytest tests/test_zc706_repeat_hil_contract.py -q
+```
+
+Evidence: the passing `main` run above
+([46456331252](https://github.com/tfcollins/tick/actions/runs/46456331252), both
+`synth-zc706` and `repeat-hil` jobs), commit `ad98616` (50 MHz timebase) and PR
+[#55](https://github.com/tfcollins/tick/pull/55).
+
+## Related pages
+
+* {doc}`adrv9009-fhm-hop` — the ZU11EG/`tron` ADRV9009 integration
+  (same chip, integration-artifacts tier).
+* {doc}`nco-hop-poc` — the validated AD9081/ZCU102 reference.
+* {doc}`example-timebase-calibration` — the first bring-up check on any
+  new board.
+* {doc}`hdl-axi-timed-command-scheduler` — the IP being integrated.

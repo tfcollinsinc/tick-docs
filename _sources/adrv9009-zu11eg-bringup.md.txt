@@ -1,0 +1,188 @@
+# ADRV9009-ZU11EG (`tron`) — hardware-validated via JTAG production boot
+
+This how-to covers Tick on the **ADRV9009-ZU11EG** SoM (dual Talise) on
+the **ADRV2CRR-FMC** carrier — labgrid place `tron`. The board's mode
+straps are fixed to JTAG boot, so every boot goes through the
+`BootZynqMPJTAG` labgrid strategy (adi-labgrid-plugins): xsdb wakes the
+PMU with the production PMUFW payload, programs the PL, and hands off
+through BL31 into production U-Boot, which then boots Kuiper from SD.
+
+```{note}
+**Scheduler validated on real silicon — with the full RF stack up.**
+The Tick bitstream was built for
+`projects/adrv9009zu11eg/adrv2crr_fmc` (`hdl_2026_r1`, Vivado 2025.1,
+remote build on `nemo`), programmed at the JTAG `fpga` stage, and
+Kuiper `2023_r2_p1` (6.1.70-284114) booted with **both Talise phys and
+both JESD204 FSMs healthy on the Tick-modified PL**. The driver probes
+(`86000000.timed-command-scheduler … 100000000 Hz timebase, queue
+depth 16`), the 37 core scheduler tests pass over the network IIO
+context, and the timing examples measure **99.9989 MHz (−11 ppm)**.
+The timed Talise FHM *hop* is also validated on this board — see
+{doc}`adrv9009-fhm-hop`.
+```
+
+## What this target validates
+
+The scheduler is inserted purely on AXI-Lite at block-design address
+**0x46000000** (PS-physical **0x86000000** through the verified
++0x40000000 ZynqMP aperture), IRQ slot `ps-15`, `sys_cpu_clk` at
+100 MHz. Validation is board-agnostic and pin-free:
+
+* {doc}`example-timebase-calibration` — measured 99.9989 MHz vs the
+  advertised 100 MHz `time_tick_hz` (−11 ppm).
+* {doc}`example-timed-gpio-staircase` — timed `GPIO_WRITE`s execute on
+  their exact ticks with zero reported skew; wall clock tracks the
+  schedule.
+* {doc}`example-scheduling-horizon` — submission latency and the
+  late-policy boundary.
+* `hardware_tests/test_tick_scheduler_iio.py` — 37 passed against
+  `TICK_IIO_URI=ip:<tron-board>`.
+
+Unlike the runtime-reprogram flow used on `nemo`/ZC706, the Tick PL is
+in place **before Linux boots**, so the ADRV9009 phys, HMC7044 clock
+chips and JESD links all come up against the Tick bitstream — the
+scheduler coexists with a fully operational RF data path.
+
+## FHM trigger wiring is opt-in
+
+The FHM trigger needs **no new package pins**: Talise A's ARM GPIOs are
+SOM nets already constrained by the stock design (`adrv9009_gpio_00_a`
+= EMIO gpio bit 32 in the main IOBUF). With `--fhm-pins` (or
+`TICK_FHM_PINS=1` through the build wrapper),
+`scripts/prepare_adi_hdl_adrv9009.py` rewires that net out of the EMIO
+IOBUF and drives it from the scheduler's `gpio_out[0]` — a timed
+`GPIO_WRITE` low→high edge then commits a Talise frequency hop
+(`TAL_FHM_GPIO_MODE`, see {doc}`adrv9009-fhm-hop`). The default build
+leaves the stock EMIO path intact and the scheduler validation needs
+neither mode.
+
+## Bring-up on `tron`
+
+```bash
+# (1) Build the bitstream remotely on the Vivado 2025.1 host (nemo):
+scripts/build_adi_hdl_tick_remote.sh \
+  --adi-hdl-checkout /path/to/adi-hdl \
+  --build-script scripts/build_adi_hdl_tick_adrv9009zu11eg.sh \
+  --evidence-dir /tmp/tick-adrv9009zu11eg-evidence
+# -> adrv9009zu11eg_adrv2crr_fmc.bit, verified by verify_tick_evidence.py adi-hdl
+
+# (2) Cross-build the arm64 module for the Kuiper 2023_r2_p1 kernel
+#     (uname -r on the board: 6.1.70-284114-g2e8908932dfd; .scmversion
+#     supplies the whole -284114-g… suffix, so LOCALVERSION is empty):
+printf -- "-284114-g2e8908932dfd" > /path/to/adi-linux/.scmversion
+scripts/build_adi_linux_tick_module.sh \
+  --linux-dir /path/to/adi-linux --config <board /proc/config.gz> \
+  --work-dir /tmp/tick-kbuild-zu11eg --localversion "" \
+  --expect-kernel-version 6.1.70 \
+  --expect-kernelrelease 6.1.70-284114-g2e8908932dfd
+
+# (3) Compile the runtime overlay:
+dtc -@ -I dts -O dtb -o tick-zu11eg.dtbo \
+  kernel/dts/zynqmp-adrv9009zu11eg-tick-scheduler.dtso
+
+# (4) JTAG-boot with the Tick bitstream (BootZynqMPJTAG, run on tron
+#     with LG_FORCE_LOCAL_XSDB=1; boot artifacts live in
+#     tron:~/zu11eg-recovery/, master copy nemo:~/zu11eg-recovery/):
+#     set `bitstream_path:` to the Tick .bit, then
+#     strategy.transition("kuiper_shell")
+
+# (5) On the booted target:
+#   cat tick-zu11eg.dtbo > /sys/kernel/config/device-tree/overlays/tick/dtbo
+#   insmod axi_timed_command_scheduler.ko
+#   # iiod was started before the overlay — restart it (kill any
+#   # boot-time `iiod -F /dev/iio_ffs` instance first, or systemctl
+#   # restart fails to rebind):
+#   systemctl restart iiod
+
+# (6) Validate over the network IIO context:
+TICK_IIO_URI=ip:<tron-board> python3 -m pytest hardware_tests/test_tick_scheduler_iio.py
+TICK_IIO_URI=ip:<tron-board> python3 examples/timebase_calibration_plot.py
+TICK_IIO_URI=ip:<tron-board> python3 examples/timed_gpio_staircase_plot.py
+TICK_IIO_URI=ip:<tron-board> python3 examples/scheduling_horizon_plot.py
+```
+
+Key ZU11EG specifics learned on `tron`:
+
+* **JTAG boot is mandatory** (fixed straps): the ZynqMP BootROM loads no
+  PMUFW in JTAG mode, so the strategy wakes the PMU ROM with the
+  production PMUFW payload over the PSU/DAP target before BL31 can run —
+  see `examples/ultrascale_jtag_boot/` in adi-labgrid-plugins.
+* The Tick `.bit` is programmed directly at the xsdb `fpga` step —
+  no bootgen/byte-swap needed (that's a Zynq-7000 `fpga_manager`
+  peculiarity).
+* The runtime overlay targets the labelled `amba` node (two
+  address/size cells), reg `0x86000000` — the PS-physical address, not
+  the block-design one.
+* The serial console (CP2104 via ser2net rfc2217) hangs pyserial's
+  rfc2217 client on the `purge` option — use raw TCP
+  (`serial_protocol_override: raw`).
+* The board DHCPs a fresh lease each boot — read `ip -4 addr` from the
+  serial shell rather than assuming the previous address.
+
+## Managed repetitive-task HIL
+
+The dedicated workflow `.github/workflows/tron-repeat-hil.yml` builds the
+`adrv9009zu11eg/adrv2crr_fmc` bitstream for the exact ZU11EG part, then reserves
+and acquires `tron` from coordinator `10.0.0.41:20408`. It stages that exact
+bitstream for `BootZynqMPJTAG`, boots Kuiper, deploys the matching overlay and
+kernel module, and runs the capability-gated finite-repeat case:
+
+```bash
+scripts/run_tron_repeat_hardware_test.sh \
+  --bitstream /path/to/adrv9009zu11eg_adrv2crr_fmc.bit \
+  --kernel-module /path/to/axi_timed_command_scheduler.ko \
+  --evidence-dir /tmp/tick-tron-repeat-evidence
+```
+
+The runner rejects the wrong place tags, a generated environment that does not
+select the staged bitstream, a bitstream transfer hash mismatch, a kernel-module
+vermagic mismatch, a missing network IIO scheduler, and any skipped or failed
+test. It always releases the place and reservation. Evidence includes the
+coordinator place description, generated Labgrid environment, boot log,
+bitstream hashes, live IIO surface, target kernel release, pytest log, and JUnit
+XML. The Labgrid plugin revision is pinned in `labgrid-plugins.lock`; the pin
+must include the `BootZynqMPJTAG` strategy and template.
+
+### Reproduce and evidence
+
+```bash
+# Run the CI job on main (no inputs; it also runs on every push to main):
+gh workflow run tron-repeat-hil.yml -R tfcollins/tick --ref main
+gh run list -R tfcollins/tick --workflow tron-repeat-hil.yml --limit 3
+
+# Board-free contract check of the workflow and runner:
+python -m pytest tests/test_tron_repeat_hil_contract.py -q
+```
+
+Prerequisites: place `tron` (ADRV9009-ZU11EG on ADRV2CRR-FMC, JTAG boot), ADI `hdl_2026_r1`
+with Vivado 2025.1 for the build, Kuiper `2023_r2_p1` (6.1.70-284114) on the SD card, and the
+pinned `labgrid-plugins` revision. `support.json` lists timed GPIO and the FHM hop on this board
+as validated (tier 2) on `tron-repeat-hil.yml`. A passing run on `main`:
+[46456331639](https://github.com/tfcollins/tick/actions/runs/46456331639) at `f076cba`.
+
+## Opt-in converter-clock timebase
+
+By default the scheduler counts the 100 MHz PS clock. Since
+[#47](https://github.com/tfcollins/tick/pull/47) the integration can instead run it on an
+HMC7044 converter clock (`TICK_TIMEBASE_CLK=core_clk_a`, 122.88 MHz), so Tick time stays
+locked to the sample clock. The node must then name that clock in `clocks` and set
+`adi,time-tick-hz` to its rate. `core_clk_b` (245.76 MHz) misses timing and is unsupported
+for now. The default build, and everything validated above, is unchanged. Details and the
+required XDC are in `kernel/dts/zynqmp-adrv9009zu11eg-tick-scheduler.README.md`.
+
+The same PR adds the DMA gate RTL (`tick_dma_gate`, `tick_fifo_tag_adapter`) and the
+`adi,stream-gate-map` device-tree property, reported by the `stream_gate_map` attribute; see
+{doc}`driver-axi-timed-command-scheduler`. These are not yet part of the hardware-validated
+claims on this page.
+
+## Related pages
+
+* {doc}`adrv9009-fhm-hop` — the Talise FHM GPIO-trigger integration and
+  pin plan for this board (validated on `tron`).
+* {doc}`adrv9009-zu11eg-synchrona-hil` — optional external clock and
+  closed-loop SYSREF/PPS epoch testing with AD-SYNCHRONA14-EBZ.
+* {doc}`adrv9009-zc706-hop` — the single-Talise ZC706 target (`nemo`),
+  runtime-reprogram flow.
+* {doc}`example-timebase-calibration` — the first bring-up check on any
+  new board.
+* {doc}`hdl-axi-timed-command-scheduler` — the IP being integrated.

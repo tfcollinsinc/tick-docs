@@ -1,0 +1,506 @@
+AXI Timed Command Scheduler Linux Driver
+========================================
+
+The ``axi_timed_command_scheduler`` Linux driver exposes the
+:doc:`hdl-axi-timed-command-scheduler` IP as an industrial-I/O device.
+Software submits 48-byte command descriptors as a comma-separated word
+list via the ``command_descriptor`` write-only attribute and polls the
+``completion_*`` attributes to track each submission through the one-entry
+completion window.
+
+.. note::
+
+   This is the Linux device driver documentation. For the HDL IP core it
+   binds to — parameters, ports, and register map — see
+   :doc:`hdl-axi-timed-command-scheduler`. For the byte-exact descriptor
+   and completion wire contract shared by the driver, the IP, and the
+   Python model, see :doc:`command-interface`.
+
+Supported IP Cores
+------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Compatible string
+     - IP version
+   * - ``adi,axi-timed-command-scheduler-1.0``
+     - :doc:`hdl-axi-timed-command-scheduler` v1.0
+
+Status
+------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 30 30
+
+   * - Kernel
+     - Source
+     - Status
+   * - ADI Linux ``2023_r2_p1`` (kernel ``6.1.70-284114-g2e8908932dfd``)
+     - Out-of-tree (this repo)
+     - Validated end-to-end on ZCU102+AD9081 via labgrid place ``mini2``;
+       the full ``hardware_tests`` pytest suite passes and
+       ``verify_tick_evidence.py complete`` reports
+       ``complete Tick evidence OK``.
+
+Files
+-----
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Path
+     - Description
+   * - ``kernel/axi_timed_command_scheduler.c``
+     - IIO platform driver: AXI-Lite ioremap, attribute show/store
+       handlers, mutex-serialized register access.
+   * - ``kernel/uapi/linux/tick_timed_command.h``
+     - UAPI: descriptor / completion structs, command IDs, target
+       families, flags, capability bits, status enum. Cross-validated
+       against ``src/tick/enums.py`` by ``tests/test_uapi_abi.py``.
+   * - ``kernel/dt-bindings/iio/adi,axi-timed-command-scheduler.yaml``
+     - dt-schema binding (``compatible``, ``reg``, ``clocks``,
+       ``clock-names``, ``adi,time-tick-hz``, optional ``interrupts`` and
+       ``adi,stream-gate-map``).
+   * - ``kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtsi``
+     - Static include fragment for AD9081/ZCU102 board overlays.
+   * - ``kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtso``
+     - Runtime device-tree overlay (compiles to ``.dtbo``) — targets the
+       ``&amba`` label so it can be applied via configfs after the FPGA
+       is programmed at runtime.
+   * - ``kernel/Kconfig`` / ``kernel/Makefile``
+     - Out-of-tree build glue. The driver builds as
+       ``axi_timed_command_scheduler.ko`` and depends on ``CONFIG_IIO``.
+
+Overview
+--------
+
+The IP holds a 64-bit device-time counter, a timestamp-ordered FIFO of
+command descriptors, and an AXI-Lite-visible completion window. The
+driver wires those three surfaces into IIO:
+
+* ``current_time_ticks`` and ``time_tick_hz`` give software a stable
+  device-clock reference for scheduling.
+* ``command_descriptor`` is a write-only text attribute that accepts the
+  twelve 32-bit words of a packed 48-byte descriptor as a CSV; under the
+  hood the store handler writes ``REG_DESC_0..11`` then strobes
+  ``REG_DESC_PUSH``.
+* ``completion_*`` attributes (sequence id, command id, target id,
+  status, requested/executed timestamps, detail) plus ``completion_ack``
+  drain the one-entry completion window.
+
+Userspace clients submit a ``CommandDescriptor`` from :mod:`tick`, pack
+it to bytes, render those bytes as twelve hex words, and write them to
+``command_descriptor``. The driver itself does not interpret command
+semantics; the IP enforces them.
+
+Adding Linux driver support
+---------------------------
+
+Enabling the driver
+~~~~~~~~~~~~~~~~~~~
+
+Out-of-tree build against any kernel headers tree:
+
+.. code-block:: bash
+
+   make -C /path/to/kernel/headers M=$PWD/kernel modules
+
+For the target-matching cross-build used by the labgrid hardware
+verification flow (matches vermagic ``6.1.70-284114-g2e8908932dfd``):
+
+.. code-block:: bash
+
+   scripts/build_adi_linux_tick_module.sh \
+     --linux-dir /path/to/analogdevicesinc/linux \
+     --config /proc/config.gz \
+     --work-dir /tmp/tick-kbuild
+
+The script prepares the kernel build tree with the correct ``LOCALVERSION``
+and cross-compiles ``axi_timed_command_scheduler.ko`` in a Docker
+container.
+
+When merged in-tree, the Kconfig path is:
+
+.. code-block:: text
+
+   Device Drivers
+     -> Industrial I/O support
+        -> Logic gates ([CONFIG_IIO_LOGIC])
+           <M> ADI AXI timed command scheduler ([CONFIG_AXI_TIMED_COMMAND_SCHEDULER])
+
+Adding a device tree entry
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Required properties
+^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Property
+     - Description
+   * - ``compatible``
+     - ``"adi,axi-timed-command-scheduler-1.0"``.
+   * - ``reg``
+     - Single MMIO range; 4 KB is sufficient for the IP's register
+       window.
+   * - ``clocks``
+     - Single phandle to the clock driving ``s_axi_aclk``. The HZ value
+       of this clock must match the IP's ``TIME_TICK_HZ`` parameter.
+   * - ``clock-names``
+     - Must be ``"s_axi_aclk"``.
+   * - ``adi,time-tick-hz``
+     - ``u32`` value equal to ``TIME_TICK_HZ``. The driver does not use
+       it directly (the IP reports the value via ``REG_TICK_HZ``); it is
+       a sanity-check that the DT and the synthesized IP agree.
+
+Optional properties
+^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Property
+     - Description
+   * - ``interrupts``
+     - Single ``GIC_SPI`` interrupt specifier connected to the IP's
+       ``command_irq`` output. Without it, the host has to poll
+       ``completion_sequence_id`` to find pending completions. With it,
+       a future driver revision can publish a ``poll()``-able fd.
+   * - ``adi,stream-gate-map``
+     - String list naming what the image wires to each stream gate bit
+       (entry *k* is gate bit *k*, ``"-"`` for an unwired bit), followed by
+       presence-only role names. Exposed as the ``stream_gate_map``
+       attribute; see `Stream gate map`_.
+
+Device tree example
+^^^^^^^^^^^^^^^^^^^
+
+Static include (built into a board DTS):
+
+.. code-block:: dts
+
+   /* hdl/projects/.../tick_ad9081_zcu102.tcl
+      maps the IP at PL address 0x40010000 ; the ZynqMP address
+      aperture exposes it as PS 0x80010000. */
+
+   / {
+       amba_pl: amba_pl {
+           timed_command_scheduler: timed-command-scheduler@80010000 {
+               compatible = "adi,axi-timed-command-scheduler-1.0";
+               reg = <0x0 0x80010000 0x0 0x1000>;
+               clocks = <&zynqmp_clk 71>;
+               clock-names = "s_axi_aclk";
+               adi,time-tick-hz = <100000000>;
+           };
+       };
+   };
+
+Runtime overlay (compiled with ``dtc -@ -I dts -O dtb``):
+
+.. code-block:: dts
+
+   /dts-v1/;
+   /plugin/;
+
+   &amba {
+       #address-cells = <2>;
+       #size-cells = <2>;
+
+       timed_command_scheduler: timed-command-scheduler@80010000 {
+           compatible = "adi,axi-timed-command-scheduler-1.0";
+           reg = <0x0 0x80010000 0x0 0x1000>;
+           clocks = <&zynqmp_clk 71>;
+           clock-names = "s_axi_aclk";
+           adi,time-tick-hz = <100000000>;
+       };
+   };
+
+Driver testing
+--------------
+
+IIO device attributes
+~~~~~~~~~~~~~~~~~~~~~
+
+The driver registers an IIO device named ``axi-timed-command-scheduler``.
+All attributes are device-scope (no per-channel attrs) and mirror the IP
+register map one-for-one. Group them as follows.
+
+Read-only state and counters
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Attribute
+     - Description
+   * - ``current_time_ticks``
+     - Current device-time counter (``REG_TIME_LO`` + ``REG_TIME_HI``)
+       in ticks at ``time_tick_hz``.
+   * - ``time_tick_hz``
+     - The tick rate in Hz reported by ``REG_TICK_HZ`` (typically
+       100000000 on the AD9081/ZCU102 reference).
+   * - ``queue_depth``
+     - Static FIFO depth (``REG_QUEUE_STATUS`` bits[15:8]).
+   * - ``queue_level``
+     - Number of descriptors currently in the FIFO
+       (``REG_QUEUE_STATUS`` bits[7:0]).
+   * - ``late_count``
+     - Saturating count of descriptors that hit the late path.
+   * - ``overflow_count``
+     - Saturating count of overflow events (FIFO full or completion
+       window busy at report time).
+   * - ``completion_valid``
+     - 1 while the completion window contains a record. Check it before
+       reading any ``completion_*`` payload attribute; sequence ID 0 is valid.
+   * - ``pps_present``
+     - 1 while a synchronized PPS edge has arrived within the configured live
+       timeout; it clears when PPS is lost.
+   * - ``pps_seen``
+     - 1 once a PPS edge has been detected since reset, including after
+       ``pps_present`` clears.
+   * - ``time_aligned``
+     - 1 after the first armed PPS edge loaded ``time_epoch_ticks``
+       into ``current_time_ticks``.
+   * - ``capability_bitmap``
+     - Feature bitmap; see :doc:`command-interface`. ``0x1F`` on the
+       full 5-target slice (GPIO + PPS + MARKER + STREAM_GATE +
+       AXI_TDD).
+   * - ``stream_gate_map``
+     - The ``adi,stream-gate-map`` list joined with commas. Present only
+       when the device tree carries that property; see `Stream gate map`_.
+
+Stream gate map
+^^^^^^^^^^^^^^^
+
+The register map says how many stream gates the IP has, not what the
+image connects them to: ``capability_bitmap`` can report the
+``STREAM_GATE`` target on an image where no fabric block listens to a
+gate. The device tree of each image therefore names its wiring in
+``adi,stream-gate-map``, and the driver reports it verbatim:
+
+.. code-block:: dts
+
+   adi,stream-gate-map = "rx-dma", "tx-dma", "rx-mode", "tx-mode",
+                         "fhm-b", "tx-start-fullmask-only";
+
+.. code-block:: text
+
+   $ iio_attr -d axi-timed-command-scheduler stream_gate_map
+   rx-dma,tx-dma,rx-mode,tx-mode,fhm-b,tx-start-fullmask-only
+
+Gate roles take positions in order (bit 0 first). ``"-"`` holds a bit
+that is not wired. Presence roles (``fhm-b``, ``tx-start-fullmask-only``)
+take no bit and are listed after the gate roles. The driver does not
+validate role names. It treats the property as absent and logs an error
+if an entry is empty or contains a comma or whitespace, because such an
+entry would shift every later bit for a reader. Without the property the
+attribute does not exist, and readers treat that as "no gate wired".
+libdatax derives its ``RX_ARM``, ``TX_ARM``, ``STREAM_GATE`` and chip-B
+``FHM_HOP`` capabilities from this attribute.
+
+Read-write configuration
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Attribute
+     - Description
+   * - ``time_epoch_ticks``
+     - Tick value loaded into ``current_time_ticks`` when the next armed
+       PPS edge fires. Reads back the staged value.
+
+Write-only command / control
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+These attributes return ``EACCES`` on read (their sysfs mode is
+``--w-------``). ``iio_attr -d <device> <attr>`` will print
+``ERROR: Permission denied (13)`` on stdout but the *write* still takes
+effect — the harmless readback failure is a libiio side-effect.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Attribute
+     - Description
+   * - ``arm_time_next_pps``
+     - Write any value to set ``CONTROL.ARM_TIME_NEXT_PPS``. Self-
+       clears after the next PPS edge loads ``time_epoch_ticks``.
+   * - ``flush_queue``
+     - Write ``1`` to discard all queued commands, including retained
+       indefinite repeat series. A pending completion is not discarded.
+   * - ``command_descriptor``
+     - Write a CSV of twelve 32-bit hex words representing a packed
+       48-byte ``tick_cmd_desc`` (see :doc:`command-interface`). The
+       store handler writes ``REG_DESC_0..11`` then strobes
+       ``REG_DESC_PUSH``.
+   * - ``completion_ack``
+     - Write any value to pop the pending completion and free the
+       one-entry completion window.
+
+Completion read window
+^^^^^^^^^^^^^^^^^^^^^^
+
+All of these return 0 when ``completion_valid`` is clear (no pending
+completion). When valid, they reflect the pending record. The host should
+read all required fields before writing ``completion_ack`` because the
+ack atomically clears the window.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Attribute
+     - Description
+   * - ``completion_sequence_id``
+     - 32-bit ``sequence_id`` from the descriptor that produced this
+       completion.
+   * - ``completion_command_id``
+     - 16-bit command ID echoed from the descriptor.
+   * - ``completion_target_id``
+     - 16-bit target ID echoed from the descriptor.
+   * - ``completion_requested_timestamp_ticks``
+     - 64-bit timestamp requested in the descriptor.
+   * - ``completion_executed_timestamp_ticks``
+     - 64-bit tick on which the command actually ran. Zero for
+       non-executed statuses (``LATE_DROPPED`` etc.).
+   * - ``completion_status``
+     - One of ``EXECUTED`` (0), ``LATE_EXECUTED`` (1), ``LATE_DROPPED``
+       (2), ``OVERFLOW`` (3), ``UNSUPPORTED`` (4), ``BAD_DESCRIPTOR``
+       (5), or ``REPEAT_OVERFLOW`` (6).
+   * - ``completion_detail``
+     - Zero for one-shot commands. Repeating commands report their zero-based
+       occurrence index.
+
+Example shell session
+^^^^^^^^^^^^^^^^^^^^^
+
+.. code-block:: text
+
+   # readback after the four-hop NCO PoC runs:
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler current_time_ticks
+   13971649534
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler time_tick_hz
+   100000000
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler queue_depth
+   16
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler capability_bitmap
+   0x0000001f
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler completion_sequence_id
+   40960
+   $ iio_attr -u ip:10.0.0.211 -d axi-timed-command-scheduler completion_status
+   0
+
+Debug attributes
+~~~~~~~~~~~~~~~~
+
+The driver does not currently expose its own ``direct_reg_access``
+node (the IP's full register window is already covered by the
+attributes above). The companion :doc:`hdl-axi-timed-command-scheduler`
+``CONTROL`` register's ``FLUSH_QUEUE`` and ``RESET_COUNTERS`` bits are
+also not yet exposed as attributes; the
+:doc:`nco-hop-poc` runbook documents the one-line ``busybox devmem``
+incantation that hits them directly for now, and exposing a ``control``
+attribute is a planned follow-up.
+
+Theory of operation
+-------------------
+
+Submitting a command
+~~~~~~~~~~~~~~~~~~~~
+
+#. Build a :class:`tick.CommandDescriptor` with the desired
+   ``timestamp_ticks`` (absolute, in units of ``time_tick_hz``),
+   ``command_id``, ``target_id``, ``flags``, ``sequence_id``, and
+   ``args``.
+#. Pack it to 48 bytes via :meth:`tick.CommandDescriptor.pack`.
+#. Render the 48 bytes as twelve 32-bit hex words (little-endian) and
+   write the comma-separated string to ``command_descriptor``.
+#. The driver acquires its mutex, writes ``REG_DESC_0..11`` and
+   ``REG_DESC_PUSH``, and returns.
+
+Completion window semantics
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+There is exactly one host-visible completion slot. A reported
+completion stays pending until the host writes ``completion_ack``;
+during that window, additional reported commands wait in the queue and
+unreported commands execute but do not publish. The :doc:`command-interface`
+documents the full set of outcomes when the window is busy.
+
+For polling-based hosts, the typical loop is:
+
+.. code-block:: python
+
+   from tick import CommandDescriptor, Flag, Status
+
+   def submit_and_wait(scheduler, descriptor: CommandDescriptor, timeout_s: float):
+       write_csv(descriptor.pack_csv())   # to command_descriptor
+       deadline = time.monotonic() + timeout_s
+       while time.monotonic() < deadline:
+           seen = read_int("completion_sequence_id")
+           if seen == descriptor.sequence_id:
+               status = Status(read_int("completion_status"))
+               executed = read_int("completion_executed_timestamp_ticks")
+               write_attr("completion_ack", "1")
+               return status, executed
+           if seen != 0:
+               # Stale or out-of-order; drain it.
+               write_attr("completion_ack", "1")
+           time.sleep(0.05)
+       raise TimeoutError
+
+PPS time alignment
+~~~~~~~~~~~~~~~~~~
+
+To start the scheduler on a PPS-aligned epoch (e.g. nanosecond-zero of a
+GPSDO PPS pulse):
+
+#. Write the desired epoch tick value to ``time_epoch_ticks``.
+#. Write any value to ``arm_time_next_pps``.
+#. Wait for ``time_aligned`` to read 1 (the next rising edge of the
+   ``pps_in`` synchronizer chain after arming has loaded the epoch).
+#. Subsequent reads of ``current_time_ticks`` are PPS-aligned.
+
+Register map
+------------
+
+The driver does not expose individual registers as separate attributes
+beyond the set documented above; the underlying IP register window is
+described in full in :doc:`hdl-axi-timed-command-scheduler` (``REG_ID``,
+``REG_VERSION``, ``REG_FEATURES``, ``REG_CONTROL``, ``REG_TIME_*``,
+``REG_TICK_HZ``, ``REG_PPS_STATUS``, ``REG_QUEUE_STATUS``,
+``REG_LATE_COUNT``, ``REG_OVERFLOW_COUNT``,
+``REG_DESC_0..REG_DESC_PUSH``, ``REG_COMP_0..REG_COMP_POP``).
+
+Related drivers
+---------------
+
+* ``axi-ad9081-tx-hpc`` / ``axi-ad9081-rx-hpc`` — the converter IIO
+  cores whose NCO profile-select GPIO inputs the Tick scheduler drives
+  in :doc:`nco-hop-poc`. Configure the chip via the rx-hpc debugfs
+  ``direct_reg_access`` interface (see
+  ``examples/configure_ad9081_ffh_gpio.py``).
+* ``axi-tdd`` — the ADI AXI Time Division Duplex IP that the Tick
+  scheduler can drive via its ``tdd_sync_o`` and ``tdd_start_o``
+  outputs (``TDD_SYNC`` command family).
+
+References
+----------
+
+* :doc:`hdl-axi-timed-command-scheduler` — Companion HDL IP.
+* :doc:`command-interface` — Descriptor / completion wire contract.
+* :doc:`nco-hop-poc` — End-to-end PoC validating the driver against
+  real hardware.
+* :doc:`mini2-hardware-runbook` — Lab-tested deployment runbook
+  (Kuiper runtime-overlay path on labgrid place ``mini2``).

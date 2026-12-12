@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="The axi_timed_command_scheduler is an AXI-Lite IP that maintains a 64-bit device-time counter, accepts a queue of timestamped command descriptors from software, and dispatches each command to the correct FPGA-fabric output on the cycle the timestamp comes due. It is the FPGA half of the Tick timed-command primitive described in Architecture Proposal; the host side is the libiio attribute surface exposed by AXI Timed Command Scheduler Linux Driver." name="description" />
+
+    <title>AXI Timed Command Scheduler IP &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="AXI Timed Command Scheduler Linux Driver" href="driver-axi-timed-command-scheduler.html" />
+    <link rel="prev" title="Command Interface" href="command-interface.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".rst">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">AXI Timed Command Scheduler IP</a><ul>
+<li><a class="reference internal" href="#features">Features</a></li>
+<li><a class="reference internal" href="#control-surface">Control surface</a></li>
+<li><a class="reference internal" href="#files">Files</a></li>
+<li><a class="reference internal" href="#configuration-parameters">Configuration Parameters</a></li>
+<li><a class="reference internal" href="#interface">Interface</a></li>
+<li><a class="reference internal" href="#theory-of-operation">Theory of Operation</a></li>
+<li><a class="reference internal" href="#detailed-description">Detailed Description</a></li>
+<li><a class="reference internal" href="#register-map">Register Map</a></li>
+<li><a class="reference internal" href="#software-support">Software Support</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="axi-timed-command-scheduler-ip">
+<h1>AXI Timed Command Scheduler IP<a class="headerlink" href="#axi-timed-command-scheduler-ip" title="Link to this heading"></a></h1>
+<p>The <code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler</span></code> is an AXI-Lite IP that maintains a 64-bit
+device-time counter, accepts a queue of timestamped command descriptors from
+software, and dispatches each command to the correct FPGA-fabric output on
+the cycle the timestamp comes due. It is the FPGA half of the Tick
+timed-command primitive described in <a class="reference internal" href="architecture-proposal.html"><span class="doc">Architecture Proposal</span></a>; the host
+side is the libiio attribute surface exposed by
+<a class="reference internal" href="driver-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler Linux Driver</span></a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is the HDL IP core documentation. For the Linux device driver
+that binds to this IP — devicetree bindings and IIO attributes — see
+<a class="reference internal" href="driver-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler Linux Driver</span></a> (also linked from
+<a class="reference internal" href="#software-support">Software Support</a> below). For the byte-exact descriptor and
+completion wire contract, see <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>.</p>
+</div>
+<section id="features">
+<h2>Features<a class="headerlink" href="#features" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>64-bit free-running device-time counter, optionally synchronized to a PPS
+edge with a programmable epoch tick value (<code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> +
+<code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code>).</p></li>
+<li><p>Configurable command FIFO depth (<code class="docutils literal notranslate"><span class="pre">QUEUE_DEPTH</span></code>, default 16) with
+timestamp-ordered insertion and submission-order tie-break.</p></li>
+<li><p>Four hard-timed command families dispatched in a single design:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> (<code class="docutils literal notranslate"><span class="pre">0x0001</span></code>) — registered <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> mask/value update.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MARKER_PULSE</span></code> (<code class="docutils literal notranslate"><span class="pre">0x0002</span></code>) — single-cycle pulse on a selected
+<code class="docutils literal notranslate"><span class="pre">marker_out</span></code> line.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> (<code class="docutils literal notranslate"><span class="pre">0x0003</span></code>) — latched enable bit on a selected
+<code class="docutils literal notranslate"><span class="pre">stream_gate_en</span></code> line.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code> (<code class="docutils literal notranslate"><span class="pre">0x0004</span></code>) — single-cycle pulse on a selected
+<code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code> line plus optional <code class="docutils literal notranslate"><span class="pre">tdd_start_o</span></code> pulse.</p></li>
+</ul>
+</li>
+<li><p>Three late-arrival policies per descriptor (<code class="docutils literal notranslate"><span class="pre">LATE_DROP</span></code>,
+<code class="docutils literal notranslate"><span class="pre">LATE_EXECUTE_NOW</span></code>, late-deferred-with-report) selectable via descriptor
+flags.</p></li>
+<li><p>One-entry host-visible completion window with <code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code>
+gating, <code class="docutils literal notranslate"><span class="pre">LATE_EXECUTED</span></code> and <code class="docutils literal notranslate"><span class="pre">BAD_DESCRIPTOR</span></code> status codes, and a
+<code class="docutils literal notranslate"><span class="pre">command_irq</span></code> output for interrupt-driven host polling.</p></li>
+<li><p>Counters for late, overflow, and queue-level events; <code class="docutils literal notranslate"><span class="pre">flush_queue</span></code> and
+<code class="docutils literal notranslate"><span class="pre">reset_counters</span></code> control bits for clean bring-up.</p></li>
+<li><p>Finite and indefinite retained-slot repetition. <code class="docutils literal notranslate"><span class="pre">args[2]</span></code> is the total
+count (zero means indefinite), <code class="docutils literal notranslate"><span class="pre">args[3]</span></code> is the nonzero period, and
+completion <code class="docutils literal notranslate"><span class="pre">detail</span></code> identifies each occurrence. A reported repeat pauses
+behind the one-entry completion window until the host acknowledges it.</p></li>
+</ul>
+</section>
+<section id="control-surface">
+<h2>Control surface<a class="headerlink" href="#control-surface" title="Link to this heading"></a></h2>
+<p>The diagram below shows what the IP actually drives in the broader
+AD9081 + ZCU102 design. The processing system (PS, left) submits
+command descriptors over AXI-Lite and reads completions back; that
+path is <em>not</em> sample-accurate. Inside the IP (right) the 64-bit
+device-time counter, timestamp FIFO, and command decoder cooperate to
+fire one of four hard-timed target families on the exact tick a
+descriptor’s timestamp comes due. The lower band traces each family
+through its FPGA-fabric route to the converter, DMA, or external
+observer it ultimately controls.</p>
+<svg xmlns="http://www.w3.org/2000/svg" class="adi-figure no-background"
+     viewBox="0 0 1100 760" width="100%"
+     style="max-width: 1080px; height: auto;">
+  <style>
+    /* Light mode defaults, scoped to this SVG so the style block does not
+       leak class names like .box or .arrow into the rest of the page. */
+    svg.adi-figure {
+      --adi-fill-info:   #d4e1ec;
+      --adi-fill-drv:    #cbd9e8;
+      --adi-fill-mcu:    #f4dca0;
+      --adi-fill-hw:     #f7c8a4;
+      --adi-fill-app:    #e0d0e8;
+      --adi-fill-blank:  #ffffff;
+      --adi-box-stroke:  #c9bfa9;
+      --adi-panel-bg:    #f7f1e6;
+      --adi-panel-stroke:#e3dcc9;
+      --adi-datax-bg:    #e4ecf6;
+      --adi-datax-stroke:#b6c4dc;
+      --adi-text-strong: #2b2a26;
+      --adi-text-muted:  #6b6660;
+      --adi-arrow:       #b3aa97;
+      --adi-accent:      #6b8aaa;
+    }
+    /* Dark mode via OS preference — also works when the SVG is loaded as a
+       standalone image element (no body.dark visibility). */
+    @media (prefers-color-scheme: dark) {
+      svg.adi-figure {
+        --adi-fill-info:   #2a3a52;
+        --adi-fill-drv:    #243246;
+        --adi-fill-mcu:    #4d402a;
+        --adi-fill-hw:     #4d3525;
+        --adi-fill-app:    #3d2e48;
+        --adi-fill-blank:  #14181e;
+        --adi-box-stroke:  #4a5260;
+        --adi-panel-bg:    #1a2028;
+        --adi-panel-stroke:#3a424b;
+        --adi-datax-bg:    #1f2a3d;
+        --adi-datax-stroke:#3a4960;
+        --adi-text-strong: #e5e5e5;
+        --adi-text-muted:  #aaaaaa;
+        --adi-arrow:       #6a7484;
+        --adi-accent:      #7da3c4;
+      }
+    }
+    /* Dark mode via cosmic-theme manual toggle — only reachable when the
+       SVG is inlined into the page DOM (.. raw:: html :file: ...). */
+    body.dark svg.adi-figure {
+      --adi-fill-info:   #2a3a52;
+      --adi-fill-drv:    #243246;
+      --adi-fill-mcu:    #4d402a;
+      --adi-fill-hw:     #4d3525;
+      --adi-fill-app:    #3d2e48;
+      --adi-fill-blank:  #14181e;
+      --adi-box-stroke:  #4a5260;
+      --adi-panel-bg:    #1a2028;
+      --adi-panel-stroke:#3a424b;
+      --adi-datax-bg:    #1f2a3d;
+      --adi-datax-stroke:#3a4960;
+      --adi-text-strong: #e5e5e5;
+      --adi-text-muted:  #aaaaaa;
+      --adi-arrow:       #6a7484;
+      --adi-accent:      #7da3c4;
+    }
+
+    svg.adi-figure .adi-panel       { fill: var(--adi-panel-bg); stroke: var(--adi-panel-stroke); stroke-width: 1.25; }
+    svg.adi-figure .adi-datax-band  { fill: var(--adi-datax-bg); stroke: var(--adi-datax-stroke); stroke-width: 1.25; }
+    svg.adi-figure .adi-title       { font: 600 18px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .adi-subtitle    { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .adi-section-label { font: 600 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); letter-spacing: 0.02em; }
+    svg.adi-figure .adi-datax-label   { font: 600 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); letter-spacing: 0.04em; }
+    svg.adi-figure .box             { stroke: var(--adi-box-stroke); stroke-width: 1.25; }
+    svg.adi-figure .box-text        { font: 600 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .box-desc        { font: 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .arrow           { stroke: var(--adi-arrow); stroke-width: 1.5; fill: none; }
+    svg.adi-figure .arrowhead-fill  { fill: var(--adi-arrow); }
+    svg.adi-figure .arrow-label     { font: italic 10px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .note-text       { font: italic 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .accent-text     { fill: var(--adi-accent); }
+  </style>
+
+  <defs>
+    <marker id="tick-arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrowhead-fill"/>
+    </marker>
+  </defs>
+
+  <!-- Outer panel -->
+  <rect x="10" y="10" width="1080" height="740" rx="14" class="adi-panel"/>
+
+  <!-- Title -->
+  <text x="550" y="38" class="adi-title" text-anchor="middle">Tick HDL IP control surface</text>
+  <text x="550" y="58" class="adi-subtitle" text-anchor="middle">What axi_timed_command_scheduler drives in the AD9081 + ZCU102 design</text>
+
+  <!-- ===================== Top half: PS + IP ===================== -->
+
+  <!-- PS block (left, x=40..300) -->
+  <rect x="40" y="85" width="260" height="200" rx="10" class="box" fill="var(--adi-fill-info)"/>
+  <text x="170" y="108" class="box-text" text-anchor="middle">PS (Cortex-A53)</text>
+  <text x="170" y="124" class="box-desc" text-anchor="middle">Kuiper Linux + Tick IIO driver</text>
+  <line x1="60" y1="135" x2="280" y2="135" class="arrow" stroke-dasharray="2,3"/>
+  <text x="60"  y="153" class="box-desc">• command_descriptor write (sysfs)</text>
+  <text x="60"  y="171" class="box-desc">• completion record read (sysfs)</text>
+  <text x="60"  y="189" class="box-desc">• command_irq handler</text>
+  <text x="60"  y="207" class="box-desc">• tick_freq / device_time attrs</text>
+  <text x="60"  y="225" class="box-desc">• ADI debugfs (AD9081 SPI)</text>
+  <text x="170" y="262" class="adi-section-label" text-anchor="middle">user-mediated (not sample-accurate)</text>
+
+  <!-- IP block (right, x=420..1060) -->
+  <rect x="420" y="85" width="640" height="265" rx="10" class="box" fill="var(--adi-fill-blank)"/>
+  <text x="440" y="105" class="adi-section-label">axi_timed_command_scheduler · PL block, AXI-Lite slave</text>
+  <text x="440" y="121" class="adi-subtitle">64-bit device time · in-order timestamp dispatch · pps_in epoch sync</text>
+
+  <!-- Device-time counter -->
+  <rect x="440" y="138" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-mcu)"/>
+  <text x="550" y="162" class="box-text" text-anchor="middle">64-bit device time</text>
+  <text x="550" y="180" class="box-desc" text-anchor="middle">free-running counter</text>
+  <text x="550" y="196" class="box-desc" text-anchor="middle">epoch reset on pps_in edge</text>
+
+  <!-- Timestamp FIFO + dispatcher -->
+  <rect x="680" y="138" width="360" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="860" y="162" class="box-text" text-anchor="middle">Timestamp FIFO + dispatcher</text>
+  <text x="860" y="180" class="box-desc" text-anchor="middle">descriptor queue, submission-ordered</text>
+  <text x="860" y="196" class="box-desc" text-anchor="middle">fires when device_time ≥ timestamp</text>
+
+  <line x1="660" y1="177" x2="680" y2="177" class="arrow" marker-end="url(#tick-arrowhead)"/>
+
+  <!-- Command decode -->
+  <rect x="440" y="232" width="600" height="100" rx="8" class="box" fill="var(--adi-fill-app)"/>
+  <text x="740" y="255" class="box-text" text-anchor="middle">Command decode · target_family / command_id</text>
+  <text x="740" y="275" class="box-desc" text-anchor="middle">executes the matched command, asserts the right output line,</text>
+  <text x="740" y="290" class="box-desc" text-anchor="middle">queues a completion record (status, actual_time)</text>
+  <text x="740" y="316" class="adi-section-label" text-anchor="middle">supported families: GPIO_WRITE · MARKER_PULSE · STREAM_GATE · AXI_TDD</text>
+
+  <!-- AXI-Lite + IRQ between PS (right edge x=300) and IP (left edge x=420) -->
+  <!-- 120 px gap centered at x=360 -->
+  <line x1="302" y1="160" x2="418" y2="160" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <text x="360" y="152" class="arrow-label accent-text" text-anchor="middle">AXI-Lite write</text>
+  <text x="360" y="174" class="arrow-label" text-anchor="middle">register I/O</text>
+
+  <line x1="418" y1="225" x2="302" y2="225" class="arrow" marker-end="url(#tick-arrowhead)" stroke-dasharray="6,4"/>
+  <text x="360" y="217" class="arrow-label accent-text" text-anchor="middle">command_irq</text>
+  <text x="360" y="239" class="arrow-label" text-anchor="middle">+ completion</text>
+
+  <!-- ===================== Section header for the band ===================== -->
+  <text x="60" y="370" class="adi-datax-label">FPGA-LOCAL HARD REAL-TIME TARGET FAMILIES</text>
+
+  <!-- DataX-style scope band: drawn BEFORE the downward arrows so the arrows paint on top -->
+  <rect x="40" y="378" width="1020" height="360" rx="10" class="adi-datax-band"/>
+
+  <!-- Arrows from command_decode (ends y=332) down to output port boxes (start y=388) -->
+  <line x1="190" y1="332" x2="190" y2="388" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="430" y1="332" x2="430" y2="388" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="670" y1="332" x2="670" y2="388" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="910" y1="332" x2="910" y2="388" class="arrow" marker-end="url(#tick-arrowhead)"/>
+
+  <!-- ===================== Output port row (y=388..466) ===================== -->
+
+  <rect x="80"  y="388" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="190" y="412" class="box-text" text-anchor="middle">gpio_out[31:0]</text>
+  <text x="190" y="430" class="box-desc" text-anchor="middle">GPIO_WRITE family</text>
+  <text x="190" y="446" class="box-desc" text-anchor="middle">level-set, 32 user signals</text>
+
+  <rect x="320" y="388" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="430" y="412" class="box-text" text-anchor="middle">marker_out[15:0]</text>
+  <text x="430" y="430" class="box-desc" text-anchor="middle">MARKER_PULSE family</text>
+  <text x="430" y="446" class="box-desc" text-anchor="middle">single-cycle pulses</text>
+
+  <rect x="560" y="388" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="670" y="412" class="box-text" text-anchor="middle">stream_gate_en[7:0]</text>
+  <text x="670" y="430" class="box-desc" text-anchor="middle">STREAM_GATE family</text>
+  <text x="670" y="446" class="box-desc" text-anchor="middle">level-set, 8 enables</text>
+
+  <rect x="800" y="388" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="910" y="412" class="box-text" text-anchor="middle">tdd_sync_o / tdd_start_o</text>
+  <text x="910" y="430" class="box-desc" text-anchor="middle">AXI_TDD family</text>
+  <text x="910" y="446" class="box-desc" text-anchor="middle">sync + start pulses</text>
+
+  <!-- Arrows to first-hop row -->
+  <line x1="190" y1="466" x2="190" y2="490" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="430" y1="466" x2="430" y2="490" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="670" y1="466" x2="670" y2="490" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="910" y1="466" x2="910" y2="490" class="arrow" marker-end="url(#tick-arrowhead)"/>
+
+  <!-- ===================== First-hop route row (y=490..568) ===================== -->
+
+  <rect x="80"  y="490" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="190" y="514" class="box-text" text-anchor="middle">FMC LA15 / LA19 pins</text>
+  <text x="190" y="532" class="box-desc" text-anchor="middle">routed via IOBUF override in</text>
+  <text x="190" y="548" class="box-desc" text-anchor="middle">system_top.v patch</text>
+
+  <rect x="320" y="490" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="430" y="514" class="box-text" text-anchor="middle">External pin / test point</text>
+  <text x="430" y="532" class="box-desc" text-anchor="middle">scope trigger, cross-board</text>
+  <text x="430" y="548" class="box-desc" text-anchor="middle">sync, latency marker</text>
+
+  <rect x="560" y="490" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="670" y="514" class="box-text" text-anchor="middle">RX / TX DMA enables</text>
+  <text x="670" y="532" class="box-desc" text-anchor="middle">gates AXI-Stream tready /</text>
+  <text x="670" y="548" class="box-desc" text-anchor="middle">DMA channel enable</text>
+
+  <rect x="800" y="490" width="220" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="910" y="514" class="box-text" text-anchor="middle">ADI axi_tdd core</text>
+  <text x="910" y="532" class="box-desc" text-anchor="middle">sync_in / start_in inputs</text>
+  <text x="910" y="548" class="box-desc" text-anchor="middle">align RF framing edges</text>
+
+  <!-- Arrows to terminal sinks -->
+  <line x1="190" y1="568" x2="190" y2="592" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="430" y1="568" x2="430" y2="592" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="670" y1="568" x2="670" y2="592" class="arrow" marker-end="url(#tick-arrowhead)"/>
+  <line x1="910" y1="568" x2="910" y2="592" class="arrow" marker-end="url(#tick-arrowhead)"/>
+
+  <!-- ===================== Terminal sink row (y=592..678) ===================== -->
+
+  <rect x="80"  y="592" width="220" height="86" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="190" y="616" class="box-text" text-anchor="middle">AD9081 NCO FTW select</text>
+  <text x="190" y="634" class="box-desc" text-anchor="middle">FFH GPIO mode chooses one of</text>
+  <text x="190" y="650" class="box-desc" text-anchor="middle">8 pre-loaded frequencies per channel</text>
+  <text x="190" y="670" class="adi-section-label" text-anchor="middle">demonstrated by NCO-hop PoC</text>
+
+  <rect x="320" y="592" width="220" height="86" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="430" y="616" class="box-text" text-anchor="middle">External observer</text>
+  <text x="430" y="634" class="box-desc" text-anchor="middle">oscilloscope / logic analyser /</text>
+  <text x="430" y="650" class="box-desc" text-anchor="middle">paired board sync input</text>
+
+  <rect x="560" y="592" width="220" height="86" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="670" y="616" class="box-text" text-anchor="middle">AXI-Stream RX / TX</text>
+  <text x="670" y="634" class="box-desc" text-anchor="middle">user IP buffer in/out</text>
+  <text x="670" y="650" class="box-desc" text-anchor="middle">timed start/stop of data flow</text>
+
+  <rect x="800" y="592" width="220" height="86" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="910" y="616" class="box-text" text-anchor="middle">AD9081 TX framing</text>
+  <text x="910" y="634" class="box-desc" text-anchor="middle">DAC enable / frame strobe</text>
+  <text x="910" y="650" class="box-desc" text-anchor="middle">aligned to device-time epoch</text>
+
+  <!-- Footer notes (inside band, below terminal sinks) -->
+  <text x="550" y="706" class="note-text" text-anchor="middle">The PS path (top-left) handles descriptor submission and completion read-back — NOT in the sample-accurate timing path.</text>
+  <text x="550" y="724" class="note-text" text-anchor="middle">All four target families are dispatched in PL, gated only by the 64-bit device-time counter.</text>
+</svg>
+<p>Reading the diagram column-by-column:</p>
+<ul class="simple">
+<li><p><strong>gpio_out[31:0]</strong> drives the FMC LA-pin overrides patched into the
+AD9081 reference design’s <code class="docutils literal notranslate"><span class="pre">system_top.v</span></code>. The NCO-hop PoC
+(<a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a>) uses the low four bits to flip the AD9081’s
+FFH GPIO inputs and therefore the active NCO FTW.</p></li>
+<li><p><strong>marker_out[15:0]</strong> produces a single-cycle pulse on the cycle the
+timestamp comes due. Pinned to FMC test points or MIO, these are
+the “scope trigger” / cross-board sync edges.</p></li>
+<li><p><strong>stream_gate_en[7:0]</strong> is a latched enable level. Inserted in the
+AXI-Stream path it gates DMA tready / channel enable, so RX or TX
+data flow can be started and stopped on tick boundaries without
+software in the loop.</p></li>
+<li><p><strong>tdd_sync_o / tdd_start_o</strong> feed the ADI <code class="docutils literal notranslate"><span class="pre">axi_tdd</span></code> core’s
+<code class="docutils literal notranslate"><span class="pre">sync_in</span></code> and <code class="docutils literal notranslate"><span class="pre">start_in</span></code> inputs, which aligns the DAC framing
+edges to the Tick device-time epoch — the prerequisite for
+TX-sample-accurate hopping.</p></li>
+</ul>
+<p>The four output families are all dispatched purely in PL. Hop
+accuracy is bounded only by the FPGA clock period, independent of
+how much jitter the descriptor write took to arrive on AXI-Lite.</p>
+</section>
+<section id="files">
+<h2>Files<a class="headerlink" href="#files" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Path</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v</span></code></p></td>
+<td><p>SystemVerilog top module: AXI-Lite slave, FIFO, dispatch FSM, PPS
+synchronizer.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler_ip.tcl</span></code></p></td>
+<td><p>Vivado IP packaging script
+(<code class="docutils literal notranslate"><span class="pre">ipx::package_project</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hdl/projects/ad9081_fmca_ebz/zcu102/tick_ad9081_zcu102.tcl</span></code></p></td>
+<td><p>AD9081/ZCU102 block-design integration: AXI clock/reset, PPS
+tie-off, <code class="docutils literal notranslate"><span class="pre">ad_cpu_interconnect</span></code>-mapped AXI-Lite at
+<code class="docutils literal notranslate"><span class="pre">0x40010000</span></code> (PS address <code class="docutils literal notranslate"><span class="pre">0x80010000</span></code>), <code class="docutils literal notranslate"><span class="pre">ad_cpu_interrupt</span></code>
+to PS GIC slot <code class="docutils literal notranslate"><span class="pre">ps-14</span></code> (<code class="docutils literal notranslate"><span class="pre">ps-13</span></code> collides with the base
+design’s RX DMA interrupt), and the
+<code class="docutils literal notranslate"><span class="pre">tick_nco_select_slice</span></code> (7-bit ffh index) and
+<code class="docutils literal notranslate"><span class="pre">tick_hop_strobe_slice</span></code> xlslices carrying the FFH hop bus
+used by the <a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> flow.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hdl/sim/tb_axi_timed_command_scheduler.v</span></code></p></td>
+<td><p>Self-checking testbench exercising every command family, every late
+policy, the completion backpressure window, and the PPS-epoch
+load path.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="configuration-parameters">
+<h2>Configuration Parameters<a class="headerlink" href="#configuration-parameters" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 12.0%" />
+<col style="width: 16.0%" />
+<col style="width: 44.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Range</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AXI_DATA_WIDTH</span></code></p></td>
+<td><p>32</p></td>
+<td><p>32</p></td>
+<td><p>AXI-Lite data width. Only 32 is supported.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AXI_ADDR_WIDTH</span></code></p></td>
+<td><p>12</p></td>
+<td><p>12</p></td>
+<td><p>AXI-Lite address width. 4 KB register window.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QUEUE_DEPTH</span></code></p></td>
+<td><p>16</p></td>
+<td><p>1..255</p></td>
+<td><p>Number of descriptor slots in the timestamp-ordered FIFO.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GPIO_WIDTH</span></code></p></td>
+<td><p>32</p></td>
+<td><p>1..32</p></td>
+<td><p>Width of the registered <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> bus.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MARKER_COUNT</span></code></p></td>
+<td><p>8</p></td>
+<td><p>1..32</p></td>
+<td><p>Width of the <code class="docutils literal notranslate"><span class="pre">marker_out</span></code> bus. Each <code class="docutils literal notranslate"><span class="pre">MARKER_PULSE</span></code> command
+selects a bit via <code class="docutils literal notranslate"><span class="pre">args[0]</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">STREAM_GATE_COUNT</span></code></p></td>
+<td><p>8</p></td>
+<td><p>1..32</p></td>
+<td><p>Width of the <code class="docutils literal notranslate"><span class="pre">stream_gate_en</span></code> bus. Each <code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> command
+selects a bit via <code class="docutils literal notranslate"><span class="pre">args[0]</span></code> and writes its level via <code class="docutils literal notranslate"><span class="pre">args[1][0]</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AXI_TDD_INSTANCES</span></code></p></td>
+<td><p>4</p></td>
+<td><p>1..32</p></td>
+<td><p>Width of the <code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code> / <code class="docutils literal notranslate"><span class="pre">tdd_start_o</span></code> buses. Each
+<code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code> command selects a bit via <code class="docutils literal notranslate"><span class="pre">args[0]</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code></p></td>
+<td><p>250_000_000</p></td>
+<td><p>any</p></td>
+<td><p>Counter tick rate in Hz. Exposed via <code class="docutils literal notranslate"><span class="pre">REG_TICK_HZ</span></code> so host software
+can convert seconds to ticks. Must match <code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="interface">
+<h2>Interface<a class="headerlink" href="#interface" title="Link to this heading"></a></h2>
+<div><section id="hdl-component-diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 349.2 234" width="349.2" class="no-background"><style>
+                a {
+                    text-decoration: none;
+                }
+                </style><defs><linearGradient id="ip_background" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#c4e5ff"/><stop offset="100%" stop-color="#ebf6ff"/></linearGradient></defs><rect x="18" y="18" width="313.2" height="180" rx="18" fill="url(#ip_background)"/><a href="#bus-interface-s_axi"><text style="font: 16px sans-serif" text-anchor="start" dominant-baseline="middle" x="36" y="54">s_axi</text></a><g transform="translate(18,46.0) scale(-1,1)"><rect x="0" y="0" width="16" height="16" fill="#c4e5ff"/><rect x="3.2" y="0" width="3.2" height="3.2" fill="#0067b9"/><rect x="9.600000000000001" y="0" width="3.2" height="3.2" fill="#0067b9"/><rect x="3.2" y="6.4" width="3.2" height="3.2" fill="#0067b9"/><rect x="9.600000000000001" y="6.4" width="3.2" height="3.2" fill="#0067b9"/><rect x="3.2" y="12.8" width="3.2" height="3.2" fill="#0067b9"/><rect x="9.600000000000001" y="12.8" width="3.2" height="3.2" fill="#0067b9"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="start" dominant-baseline="middle" x="36" y="78">s_axi_aclk</text></a><g transform="translate(18,70.0) scale(-1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="start" dominant-baseline="middle" x="36" y="102">s_axi_aresetn</text></a><g transform="translate(18,94.0) scale(-1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="start" dominant-baseline="middle" x="36" y="126">pps_in</text></a><g transform="translate(18,118.0) scale(-1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="54">gpio_out</text></a><g transform="translate(331.2,46.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="78">marker_out</text></a><g transform="translate(331.2,70.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="102">stream_gate_en</text></a><g transform="translate(331.2,94.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="126">tdd_sync_o</text></a><g transform="translate(331.2,118.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="150">tdd_start_o</text></a><g transform="translate(331.2,142.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><a href="#ports"><text style="font: 16px sans-serif" text-anchor="end" dominant-baseline="middle" x="313.2" y="174">command_irq</text></a><g transform="translate(331.2,166.0) scale(1,1)"><line stroke="white" stroke-width="6" x1="0" y1="8.0" x2="19" y2="8.0"/><line stroke="black" stroke-width="3" x1="0" y1="8.0" x2="16" y2="8.0"/></g><rect x="18" y="18" width="313.2" height="180" rx="18" fill="none" stroke="#0067b9" stroke-width="3"/><text style="font: 16px sans-serif" fill="#0067b9" text-anchor="middle" dominant-baseline="middle" x="174.6" y="218">axi_timed_command_scheduler</text></svg></section>
+</div><div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 32.0%" />
+<col style="width: 12.0%" />
+<col style="width: 56.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Port</p></th>
+<th class="head"><p>Direction</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code></p></td>
+<td><p>in</p></td>
+<td><p>AXI-Lite + scheduler clock. Drives <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">s_axi_aresetn</span></code></p></td>
+<td><p>in</p></td>
+<td><p>Active-low reset, synchronous to <code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">s_axi_*</span></code> AXI-Lite signals</p></td>
+<td><p>mixed</p></td>
+<td><p>Standard <code class="docutils literal notranslate"><span class="pre">xilinx.com:interface:aximm:1.0</span></code> slave (AW, W, B, AR, R
+channels) for register reads, descriptor staging, and
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code> / <code class="docutils literal notranslate"><span class="pre">REG_COMP_POP</span></code> strobes.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pps_in</span></code></p></td>
+<td><p>in</p></td>
+<td><p>Optional PPS input. Synchronized with a two-FF chain
+(<code class="docutils literal notranslate"><span class="pre">pps_meta</span></code>/<code class="docutils literal notranslate"><span class="pre">pps_sync</span></code>) and edge-detected via <code class="docutils literal notranslate"><span class="pre">pps_sync_d</span></code>.
+The first rising edge after <code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code> loads
+<code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> from <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> and asserts
+<code class="docutils literal notranslate"><span class="pre">time_aligned</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gpio_out[GPIO_WIDTH-1:0]</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Registered general-purpose output bus updated atomically by
+<code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> commands.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">marker_out[MARKER_COUNT-1:0]</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Single-cycle pulses produced by <code class="docutils literal notranslate"><span class="pre">MARKER_PULSE</span></code> commands.
+Default-cleared every clock; reasserted only when a marker fires.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">stream_gate_en[STREAM_GATE_COUNT-1:0]</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Latched per-bit enable levels updated atomically by
+<code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> commands.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tdd_sync_o[AXI_TDD_INSTANCES-1:0]</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Single-cycle sync pulses produced by <code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code> commands.
+Default-cleared every clock.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tdd_start_o[AXI_TDD_INSTANCES-1:0]</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Single-cycle start pulses, asserted alongside <code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code> when
+<code class="docutils literal notranslate"><span class="pre">args[1][0]</span></code> of a <code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code> command is set.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">command_irq</span></code></p></td>
+<td><p>out, reg</p></td>
+<td><p>Asserts while a completion record is pending in the one-entry
+completion window. Wire to the PS GIC via the ADI
+<code class="docutils literal notranslate"><span class="pre">ad_cpu_interrupt</span></code> helper.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="theory-of-operation">
+<h2>Theory of Operation<a class="headerlink" href="#theory-of-operation" title="Link to this heading"></a></h2>
+<p>The scheduler treats every command as a deferred AXI write. Software stages
+a 48-byte command descriptor into the descriptor window (<code class="docutils literal notranslate"><span class="pre">REG_DESC_0</span></code>
+through <code class="docutils literal notranslate"><span class="pre">REG_DESC_11</span></code>), strobes <code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>, and the IP either
+queues the descriptor for a future tick or executes it immediately:</p>
+<pre  class="mermaid">
+        stateDiagram-v2
+    [*] --&gt; Disabled: aresetn
+    Disabled --&gt; Enabled: write CONTROL.ENABLE
+    Enabled --&gt; Queued: push future descriptor
+    Enabled --&gt; Late: push past descriptor
+    Late --&gt; Reported: LATE_DROP or bad desc, publish
+    Late --&gt; Executed: LATE_EXECUTE_NOW, window free
+    Late --&gt; Queued: LATE_EXECUTE_NOW, window busy
+    Queued --&gt; Executed: due tick reached
+    Executed --&gt; Reported: REPORT_COMPLETION set
+    Reported --&gt; Enabled: host ack via REG_COMP_POP
+    Executed --&gt; Enabled: REPORT_COMPLETION clear
+    </pre><p>Every active edge of <code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code> runs the same combinational gate:
+<code class="docutils literal notranslate"><span class="pre">enabled</span> <span class="pre">&amp;&amp;</span> <span class="pre">!control_flush_active</span> <span class="pre">&amp;&amp;</span> <span class="pre">!due_command_blocked_by_completion</span> <span class="pre">&amp;&amp;</span>
+<span class="pre">queue_level</span> <span class="pre">!=</span> <span class="pre">0</span> <span class="pre">&amp;&amp;</span> <span class="pre">q_timestamp[0]</span> <span class="pre">&lt;=</span> <span class="pre">current_time_ticks</span></code>. When the gate
+fires, the head-of-queue descriptor is dispatched to the family-specific
+output (GPIO mask/value, marker pulse, stream-gate level, or TDD pulse) on
+the same cycle, the queue shifts down by one, and (if
+<code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code> is set) a completion record is latched into
+<code class="docutils literal notranslate"><span class="pre">completion_words[0..7]</span></code> with <code class="docutils literal notranslate"><span class="pre">completion_valid</span></code> raised.</p>
+<p>The completion window is one entry deep on purpose: it forces the host
+into a strictly accountable, software-paced read path that surfaces every
+late or dropped descriptor on equal footing with executed ones. While a
+reported completion is pending, any subsequent reported command in the
+queue waits; unreported commands continue to execute and only update their
+target. The full set of late/overflow/rejection semantics is documented
+in <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>.</p>
+</section>
+<section id="detailed-description">
+<h2>Detailed Description<a class="headerlink" href="#detailed-description" title="Link to this heading"></a></h2>
+<p><strong>Descriptor staging.</strong> Software writes 12 32-bit words into
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_0..11</span></code> in any order, then writes any value with byte-lane 0
+asserted to <code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>. The push handler validates the descriptor
+header (<code class="docutils literal notranslate"><span class="pre">version</span> <span class="pre">==</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">size</span> <span class="pre">==</span> <span class="pre">48</span></code>), the flags mask, and the
+<code class="docutils literal notranslate"><span class="pre">command_id</span></code> / <code class="docutils literal notranslate"><span class="pre">target_id</span></code> family rule. Invalid descriptors publish a
+<code class="docutils literal notranslate"><span class="pre">BAD_DESCRIPTOR</span></code> completion (if <code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code> is set and the
+completion window is free) or increment <code class="docutils literal notranslate"><span class="pre">overflow_count</span></code> and drop
+otherwise.</p>
+<p><strong>Timestamp ordering.</strong> Each valid push inserts the descriptor at the
+correct position in a depth-<code class="docutils literal notranslate"><span class="pre">QUEUE_DEPTH</span></code> sorted array, keyed on
+<code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span></code>. Same-timestamp descriptors keep submission order
+(FIFO), so a host can stage a multi-command burst at a single tick without
+caring about insertion order beyond the high-level intent.</p>
+<p><strong>Late policies.</strong> A descriptor whose <code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span></code> is already past
+<code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> at push time triggers the late path:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">LATE_DROP</span></code> — increment <code class="docutils literal notranslate"><span class="pre">late_count</span></code>, publish a <code class="docutils literal notranslate"><span class="pre">LATE_DROPPED</span></code>
+completion when the window is free, otherwise increment
+<code class="docutils literal notranslate"><span class="pre">overflow_count</span></code> and discard.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LATE_EXECUTE_NOW</span></code> with completion window free — execute on the
+push cycle, increment <code class="docutils literal notranslate"><span class="pre">late_count</span></code>, publish a <code class="docutils literal notranslate"><span class="pre">LATE_EXECUTED</span></code>
+completion if <code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code> is set.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LATE_EXECUTE_NOW</span></code> with completion window busy (reported pending) —
+queue the descriptor with <code class="docutils literal notranslate"><span class="pre">q_late_on_submit[i]=1</span></code> so that when the
+window frees, it fires with <code class="docutils literal notranslate"><span class="pre">status</span> <span class="pre">=</span> <span class="pre">LATE_EXECUTED</span></code> and
+<code class="docutils literal notranslate"><span class="pre">executed_timestamp_ticks</span></code> set to the actual run tick.</p></li>
+</ul>
+<p><strong>Family dispatch.</strong> All four command families share the same FIFO. The
+RTL <code class="docutils literal notranslate"><span class="pre">case</span></code> on <code class="docutils literal notranslate"><span class="pre">q_command_id[0]</span></code> selects the family-specific update:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code>: <code class="docutils literal notranslate"><span class="pre">gpio_out</span> <span class="pre">&lt;=</span> <span class="pre">(gpio_out</span> <span class="pre">&amp;</span> <span class="pre">~args[0])</span> <span class="pre">|</span> <span class="pre">(args[1]</span> <span class="pre">&amp;</span> <span class="pre">args[0])</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MARKER_PULSE</span></code>: <code class="docutils literal notranslate"><span class="pre">marker_out[args[0]]</span> <span class="pre">&lt;=</span> <span class="pre">1'b1</span></code> for one cycle.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code>: <code class="docutils literal notranslate"><span class="pre">stream_gate_en[args[0]]</span> <span class="pre">&lt;=</span> <span class="pre">args[1][0]</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code>: <code class="docutils literal notranslate"><span class="pre">tdd_sync_o[args[0]]</span> <span class="pre">&lt;=</span> <span class="pre">1'b1</span></code> and if <code class="docutils literal notranslate"><span class="pre">args[1][0]</span></code>,
+<code class="docutils literal notranslate"><span class="pre">tdd_start_o[args[0]]</span> <span class="pre">&lt;=</span> <span class="pre">1'b1</span></code>, both for one cycle.</p></li>
+</ul>
+<p><strong>PPS epoch alignment.</strong> <code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code> arms a one-shot
+<code class="docutils literal notranslate"><span class="pre">pps_arm_next</span></code> latch. The first rising edge of <code class="docutils literal notranslate"><span class="pre">pps_sync</span></code> after the
+arm replaces <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> with <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> and
+asserts <code class="docutils literal notranslate"><span class="pre">time_aligned</span></code>, then clears the arm. Subsequent PPS edges are
+ignored until rearmed.</p>
+</section>
+<section id="register-map">
+<h2>Register Map<a class="headerlink" href="#register-map" title="Link to this heading"></a></h2>
+<p>All multi-byte fields are 32-bit little-endian, accessed via
+<code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code>-synchronous AXI-Lite reads and writes. The full
+descriptor wire layout is documented in
+<a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 14.0%" />
+<col style="width: 32.0%" />
+<col style="width: 18.0%" />
+<col style="width: 36.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Offset</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Access</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x000</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_ID</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Identification word: ASCII <code class="docutils literal notranslate"><span class="pre">&quot;TICK&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">0x5449434B</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x004</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_VERSION</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>IP version (<code class="docutils literal notranslate"><span class="pre">0x00010000</span></code> = 1.0).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x008</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_FEATURES</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Capability bitmap. Bit 0 = <code class="docutils literal notranslate"><span class="pre">GPIO_TARGET</span></code>, 1 = <code class="docutils literal notranslate"><span class="pre">PPS_EPOCH</span></code>,
+2 = <code class="docutils literal notranslate"><span class="pre">MARKER_TARGET</span></code>, 3 = <code class="docutils literal notranslate"><span class="pre">STREAM_GATE_TARGET</span></code>,
+4 = <code class="docutils literal notranslate"><span class="pre">AXI_TDD_TARGET</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x010</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_CONTROL</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>Bit 0 = <code class="docutils literal notranslate"><span class="pre">ENABLE</span></code>, bit 1 = <code class="docutils literal notranslate"><span class="pre">FLUSH_QUEUE</span></code> (self-clearing),
+bit 2 = <code class="docutils literal notranslate"><span class="pre">RESET_COUNTERS</span></code> (self-clearing), bit 3 =
+<code class="docutils literal notranslate"><span class="pre">ARM_TIME_NEXT_PPS</span></code> (self-clearing).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x020</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_TIME_LO</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>Lower 32 bits of <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code>. Writing resets the
+counter; reading captures atomically via the AXI-Lite read.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x024</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_TIME_HI</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>Upper 32 bits of <code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x028</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_TICK_HZ</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code> parameter value.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x030</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_TIME_EPOCH_LO</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>Lower 32 bits of <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> loaded on the next armed
+PPS edge.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x034</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_TIME_EPOCH_HI</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>Upper 32 bits of <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x040</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_PPS_STATUS</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Bit 0 = <code class="docutils literal notranslate"><span class="pre">pps_present</span></code> (a synchronized PPS edge arrived within the
+configured live timeout). Bit 1 = <code class="docutils literal notranslate"><span class="pre">time_aligned</span></code> (the most recent
+armed PPS edge loaded the epoch). Bit 2 = <code class="docutils literal notranslate"><span class="pre">pps_seen</span></code> (a PPS edge has
+been detected since reset).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x060</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_QUEUE_STATUS</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Bits[7:0] = <code class="docutils literal notranslate"><span class="pre">queue_level</span></code>; bits[15:8] = <code class="docutils literal notranslate"><span class="pre">QUEUE_DEPTH</span></code>; bit 16 =
+<code class="docutils literal notranslate"><span class="pre">completion_valid</span></code>. Read completion words only while bit 16 is set.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x064</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_LATE_COUNT</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Saturating counter of descriptors that took the late path.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x068</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_OVERFLOW_COUNT</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Saturating counter of overflow events (queue full or completion
+window busy when a report was due).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x080..0x0AC</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_DESC_0..11</span></code></p></td>
+<td><p>RW</p></td>
+<td><p>12-word descriptor staging window. Written before a
+<code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x0BC</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_DESC_PUSH</span></code></p></td>
+<td><p>WO</p></td>
+<td><p>Writing any value with byte-lane 0 asserted commits the staged
+descriptor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x100..0x11C</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_COMP_0..7</span></code></p></td>
+<td><p>RO</p></td>
+<td><p>Completion-record window, valid when a completion is pending.
+Returns <code class="docutils literal notranslate"><span class="pre">0</span></code> when <code class="docutils literal notranslate"><span class="pre">completion_valid</span></code> is clear.
+Field-by-field layout in <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x120</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">REG_COMP_POP</span></code></p></td>
+<td><p>WO</p></td>
+<td><p>Writing any value with byte-lane 0 asserted pops the pending
+completion and frees the window.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="software-support">
+<h2>Software Support<a class="headerlink" href="#software-support" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 20.0%" />
+<col style="width: 58.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Driver</p></th>
+<th class="head"><p>Framework</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="driver-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler Linux Driver</span></a></p></td>
+<td><p>Linux IIO</p></td>
+<td><p>Out-of-tree platform driver
+(<code class="docutils literal notranslate"><span class="pre">kernel/axi_timed_command_scheduler.c</span></code>) binding
+<code class="docutils literal notranslate"><span class="pre">compatible</span> <span class="pre">=</span> <span class="pre">&quot;adi,axi-timed-command-scheduler-1.0&quot;</span></code>. Exposes
+the register window as IIO device attributes: descriptor
+submission (<code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code>), the completion window
+(<code class="docutils literal notranslate"><span class="pre">completion_*</span></code> / <code class="docutils literal notranslate"><span class="pre">completion_ack</span></code>), device-time
+(<code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> / <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code>), and status counters.</p></td>
+</tr>
+<tr class="row-odd"><td><p>No-OS</p></td>
+<td><p>bare-metal</p></td>
+<td><p>Not provided. Host software drives the IP over AXI-Lite directly
+against the <a class="reference internal" href="#register-map">Register Map</a> above, or through the Linux driver.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The 48-byte descriptor and completion records the register window
+transports are defined once in <a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a> and mirrored by
+the <a class="reference internal" href="api.html#module-tick" title="tick"><code class="xref py py-mod docutils literal notranslate"><span class="pre">tick</span></code></a> Python model, the UAPI header, and the RTL, with
+cross-artifact contract tests keeping them in lock-step.</p>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a> — Descriptor and completion wire contract.</p></li>
+<li><p><a class="reference internal" href="architecture-proposal.html"><span class="doc">Architecture Proposal</span></a> — Scope, goals, and timing authority.</p></li>
+<li><p><a class="reference internal" href="integration-plan.html"><span class="doc">HDL and Linux Integration Plan</span></a> — Block-design insertion and clocking
+details.</p></li>
+<li><p><a class="reference internal" href="verification-plan.html"><span class="doc">Verification Plan</span></a> — Required evidence at each integration
+step.</p></li>
+<li><p><a class="reference internal" href="driver-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler Linux Driver</span></a> — Companion Linux IIO
+driver.</p></li>
+<li><p><a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> — End-to-end PoC using the GPIO output for AD9081
+NCO profile hopping.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="command-interface.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Command Interface</a>
+    <a href="driver-axi-timed-command-scheduler.html" title="Next document (Alt+Shift+RightArrow)" class="next">AXI Timed Command Scheduler Linux Driver</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

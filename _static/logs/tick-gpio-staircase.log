@@ -1,0 +1,23 @@
+t0 (current_time_ticks) = 32156343992
+submitted 8 staircase descriptors
+step value=0x1 status=EXECUTED skew=0 ticks
+step value=0x2 status=EXECUTED skew=0 ticks
+step value=0x3 status=EXECUTED skew=0 ticks
+step value=0x4 status=EXECUTED skew=0 ticks
+step value=0x5 status=EXECUTED skew=0 ticks
+step value=0x6 status=EXECUTED skew=0 ticks
+step value=0x7 status=EXECUTED skew=0 ticks
+step value=0x8 status=EXECUTED skew=0 ticks
+tick_hz = 100.0 MHz, t0 = 32156343992
+value  requested_ms  executed_ms  skew_ticks  arrival_ms
+0x01      1000.000     1000.000           0         0.0
+0x02      1250.000     1250.000           0       253.8
+0x03      1500.000     1500.000           0       507.6
+0x04      1750.000     1750.000           0       762.0
+0x05      2000.000     2000.000           0      1016.8
+0x06      2250.000     2250.000           0      1271.7
+0x07      2500.000     2500.000           0      1526.7
+0x08      2750.000     2750.000           0      1781.8
+scheduled span 1.750 s, wall-clock span 1.782 s (ratio 1.018)
+wrote /tmp/tick-hardware-evidence-timing/tick-gpio-staircase.png and /tmp/tick-hardware-evidence-timing/tick-gpio-staircase-dark.png
+PASS: staircase executed on schedule in device time and wall-clock time

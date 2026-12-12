@@ -1,0 +1,342 @@
+Examples
+========
+
+This project includes several executable Python scripts that demonstrate how to
+use the ``tick`` package for high-level scheduling and register-level simulation.
+
+The catalogue below runs roughly simulation-first: ``basic_scheduler``,
+``hdl_model_sim``, ``hdl_sim_waveform``, and ``all_target_families``
+need no hardware at all; ``hardware_iio`` onwards need a booted Tick
+target (``TICK_IIO_URI``); the AD9081 FFH and RF-verified examples
+additionally need the rig prerequisites in the
+:doc:`mini2-hardware-runbook`. The timing-characterization and FFH
+examples each have a dedicated full walkthrough page with plots from a
+real run: :doc:`example-timebase-calibration`,
+:doc:`example-timed-gpio-staircase`, and :doc:`nco-hop-poc`.
+
+Running the Examples
+--------------------
+
+All examples can be run from the root of the repository. Ensure your
+``PYTHONPATH`` includes the ``src`` directory:
+
+.. code-block:: bash
+
+   export PYTHONPATH=$PYTHONPATH:$(pwd)/src
+   python3 examples/basic_scheduler.py
+
+Basic Scheduler
+---------------
+
+The ``examples/basic_scheduler.py`` script demonstrates the core lifecycle of
+submitting a timed command to the high-level ``Scheduler`` class.
+
+**Key concepts demonstrated:**
+* Initializing a scheduler with frequency and queue depth.
+* Setting the initial device time.
+* Creating a ``CommandDescriptor`` with target IDs and arguments.
+* Advancing time and retrieving completion records.
+
+HDL Model Simulation
+--------------------
+
+The ``examples/hdl_model_sim.py`` script demonstrates the register-level Python
+model, which closely mirrors the behavior of the AXI-Lite Verilog IP.
+
+**Key concepts demonstrated:**
+* Initializing the ``AxiTimedCommandSchedulerModel``.
+* Simulating a PPS (Pulse-Per-Second) edge to establish a time epoch.
+* Pushing commands via the simulated register interface.
+* Observing hardware-side side effects (e.g., changes to ``gpio_out``).
+* Managing completion records and acknowledging interrupts.
+
+HDL Simulation Waveform
+-----------------------
+
+``examples/hdl_sim_waveform.py`` runs a mixed-family command sequence through
+the register-level model and renders a stacked-track timeline PNG — the same
+shape you would get from opening a VCD in GTKWave. Tracks include
+``gpio_out[3:0]``, two ``marker_out`` bits, two ``stream_gate_en`` bits,
+``tdd_sync_o``, ``tdd_start_o``, and ``command_irq``; vertical dashed
+annotations mark each scheduled descriptor timestamp.
+
+.. code-block:: bash
+
+   python3 examples/hdl_sim_waveform.py --out /tmp/tick-hdl-waveform.png
+
+Add ``--show-events`` to also print the marker / TDD event lists for cross-
+checking, and ``--tick-hz`` to retime the X axis for a non-default IP build
+(e.g. 100 MHz on the PlutoSDR bitstream).
+
+A captured run looks like this (default demo plan, ten commands at
+250 MHz) — the page automatically swaps in a dark-mode variant when
+the cosmic theme toggle is set or the browser prefers dark:
+
+.. image:: _static/images/hdl-sim-waveform.png
+   :alt: Multi-track HDL waveform of a Tick mixed-family command sequence
+   :width: 100%
+   :align: center
+   :class: only-light
+
+.. image:: _static/images/hdl-sim-waveform-dark.png
+   :alt: Multi-track HDL waveform of a Tick mixed-family command sequence (dark)
+   :width: 100%
+   :align: center
+   :class: only-dark
+
+Hardware Interaction
+--------------------
+
+The ``examples/hardware_iio.py`` script demonstrates how to interact with the
+actual physical hardware on a ZCU102 via the Linux IIO driver. It uses the
+native Python ``iio`` module (pylibiio) — install with
+``pip install pylibiio`` (the wheel ships the ``iio`` binding for libiio).
+
+**Prerequisites:**
+1. ZCU102 programmed with the Tick bitstream.
+2. Tick IIO driver loaded on the target.
+3. Network connectivity between the host and the ZCU102.
+4. ``pylibiio`` installed locally (``pip install pylibiio`` or ``pip install '.[hardware]'``).
+
+**Running the hardware example:**
+
+Set the ``TICK_IIO_URI`` environment variable to point to your ZCU102's IP address:
+
+.. code-block:: bash
+
+   export TICK_IIO_URI=ip:192.168.1.10
+   python3 examples/hardware_iio.py
+
+**Key concepts demonstrated:**
+* Connecting to a remote IIO device.
+* Reading real hardware parameters (tick frequency, current time).
+* Packing a ``CommandDescriptor`` and formatting it for the IIO driver.
+* Submitting commands and polling for hardware-emitted completion records.
+* Acknowledging completions to clear the hardware FIFO.
+
+AD9081 NCO Hopping PoC
+----------------------
+
+The ``examples/ad9081_nco_hop_poc.py`` script schedules a burst of timed
+``GPIO_WRITE`` commands whose low bits are intended to drive the AD9081 NCO
+profile-select inputs, producing hard-timed frequency hops without
+software in the timing-critical path. See :doc:`nco-hop-poc` for the
+architecture, sequence diagram, and hardware wiring requirement.
+
+**Running the PoC:**
+
+.. code-block:: bash
+
+   TICK_IIO_URI=ip:<target> python3 examples/ad9081_nco_hop_poc.py
+
+**Visualizing hops as an FFT waterfall:**
+
+``examples/ad9081_nco_hop_waterfall.py`` runs (or simulates) the same
+hop sequence and renders a short-time-FFT waterfall PNG of the AD9081
+output, so the converter's tone is visible stepping at each scheduled
+hop tick. See :doc:`nco-hop-poc` for the wiring requirement and a
+sample output summary.
+
+.. code-block:: bash
+
+   # No hardware required — synthesize a four-tone phase-continuous hop.
+   python3 examples/ad9081_nco_hop_waterfall.py --simulate \
+       --out /tmp/tick-nco-waterfall-sim.png
+
+   # Live capture from the AD9081 RX via pylibiio.
+   TICK_IIO_URI=ip:<target> TICK_TARGET_PASSWORD=<password> \
+     python3 examples/ad9081_nco_hop_waterfall.py --hardware \
+       --out /tmp/tick-nco-waterfall.png
+
+AD9081 FFH End-to-End Demo
+--------------------------
+
+``examples/ad9081_ffh_hop_demo.py`` chains the full pin-driven
+frequency-hop story against a provisioned board: it configures the
+AD9081 for GPIO-driven FFH over SSH, submits a timed index+strobe hop
+plan, captures an RX buffer across the hop window, and verifies three
+ways — completion records, EMIO GPIO readback, and RF tone-sequence
+detection — before disabling FFH mode again. All hop logic comes from
+the shared :mod:`tick.ffh` module.
+
+.. code-block:: bash
+
+   TICK_IIO_URI=ip:<target> TICK_AD9081_SSH=root@<target> \
+   TICK_NCO_GPIOS=142,143,144,145 \
+     python3 examples/ad9081_ffh_hop_demo.py
+
+For the fully-deployed one-command flow — labgrid provisioning through
+the lab coordinator, kernel module deploy, the complete hardware pytest
+suite, then this demo with its waterfall PNG kept as evidence — use the
+wrapper:
+
+.. code-block:: bash
+
+   ADI_HDL_EVIDENCE_DIR=/path/to/adi-evidence \
+   TICK_LG_BASE_IMAGE=/srv/lab-images/zcu102-tick.img \
+     examples/run_ad9081_ffh_e2e.sh <zcu102-host> root
+
+Rig prerequisites (TX→RX SMA loopback, EMIO readback lines, host-side
+numpy/pylibiio) are documented in the mini2 hardware runbook.
+
+Timing Characterization on Real Hardware
+----------------------------------------
+
+Two examples measure the scheduler's timing behaviour on a live target
+and render the measurements as plots (each with a dark-theme variant);
+both self-verify and exit nonzero on failure, and both have hardware
+tests asserting the same measurement on every labgrid evidence run.
+
+``examples/timebase_calibration_plot.py`` samples
+``current_time_ticks`` against the host monotonic clock and
+least-squares fits the *real* tick rate — the regression guard for
+timebase-parameter lies (the AD9081/ZCU102 integration once claimed
+250 MHz while counting at 100 MHz). See
+:doc:`example-timebase-calibration` for the full walkthrough with a
+captured run.
+
+``examples/timed_gpio_staircase_plot.py`` schedules a burst of timed
+``GPIO_WRITE`` steps, collects completions live, and checks the
+wall-clock arrival span against the tick schedule — catching what
+zero-skew completion records cannot. See
+:doc:`example-timed-gpio-staircase`.
+
+``examples/scheduling_horizon_plot.py`` measures the per-descriptor
+submission latency and sweeps a command's lead time from
+comfortably-future into the past, plotting execution skew coloured by
+late-policy outcome — the measured scheduling horizon. See
+:doc:`example-scheduling-horizon`.
+
+.. code-block:: bash
+
+   TICK_IIO_URI=ip:<target> python3 examples/timebase_calibration_plot.py \
+       --out /tmp/tick-timebase-calibration.png
+   TICK_IIO_URI=ip:<target> python3 examples/timed_gpio_staircase_plot.py \
+       --out /tmp/tick-gpio-staircase.png
+   TICK_IIO_URI=ip:<target> python3 examples/scheduling_horizon_plot.py \
+       --out /tmp/tick-scheduling-horizon.png
+
+Timed SPI Transaction
+---------------------
+
+``examples/timed_spi_transaction.py`` schedules a mode-0, MSB-first
+``SPI_TRANSFER`` through the register-level model and prints the verified launch
+tick plus the selected CS, transmit word, transfer width, and SCLK half-period.
+It needs no FPGA image or attached board.
+
+.. code-block:: bash
+
+   python3 examples/timed_spi_transaction.py
+
+The completion proves the hard-timed launch; it does not mean that the final
+SCLK edge has occurred. Leave enough gap before the next SPI descriptor for the
+previous transaction to return CS and SCLK to idle. See
+:doc:`example-timed-spi-transaction` for the wire packing, timing calculation,
+repeat rule, and raw-descriptor form.
+
+Recording an Existing Driver's SPI Sequence
+-------------------------------------------
+
+``examples/record_spi_sequence.py`` wraps an existing driver's raw transfer
+boundary, captures two successful writes, and schedules the captured sequence
+through the register-level model. It needs no FPGA image or attached board.
+
+.. code-block:: bash
+
+   python3 examples/record_spi_sequence.py
+
+The generated plan schedules each command only after the prior SPI transfer is
+wire-idle and requests one completion for the final transfer, avoiding the
+scheduler's one-entry completion-window backpressure. See
+:doc:`example-recorded-spi-sequence` for raw-transfer and register-write adapter
+patterns, hardware limits, and replay timing.
+
+Timed Data Capture
+------------------
+
+``examples/timed_capture_burst.py`` releases an armed RX capture at a
+scheduled tick, so the first sample of the buffer corresponds to an
+instant chosen in advance. The host creates the buffer through libiio —
+which parks the ADI ``data_offload`` block in its sync state — and a
+scheduled ``CAPTURE_ARM`` descriptor then pulses the gate wired to
+``sync_ext`` to release it.
+
+.. code-block:: bash
+
+   TICK_IIO_URI=ip:<target> TICK_AD9081_SSH=root@<target> \
+     python3 examples/timed_capture_burst.py --out /tmp/tick-timed-capture.png
+
+Two prerequisites are easy to miss and both fail confusingly: the Tick
+bitstream must be **boot-resident** (a runtime PL reprogram tears down
+JESD204 and RX DMA then delivers nothing), and the offload's
+``sync_config`` must be moved off its ``AUTOMATIC`` reset default. See
+:doc:`example-timed-capture` for the full walkthrough, the in-band
+timestamp header layout, and why the gate is a one-shot pulse rather
+than a latched level.
+
+Timed Command Families
+----------------------
+
+``examples/all_target_families.py`` walks the register-level Python
+model through one section per supported target family — no hardware
+required. Run it with:
+
+.. code-block:: bash
+
+   python3 examples/all_target_families.py
+
+What each section demonstrates:
+
+**GPIO_WRITE** — atomic mask/value update on ``gpio_out``. Schedules
+four 4-bit updates 100 ticks apart and prints the resulting
+``gpio_out`` after each one fires. This is the family the AD9081
+NCO-hop PoC (:doc:`nco-hop-poc`) uses on the low four bits.
+
+.. code-block:: python
+
+   model.push_gpio(sequence_id=10, timestamp=t, mask=0xF, value=0x1)
+
+**MARKER_PULSE** — single-cycle (or width-N) pulse on a chosen
+``marker_out`` line. Schedules pulses on lines 0, 2, and 5 (the last
+one 5 ticks wide), then prints ``marker_pulses`` — the recorded list
+of pulses with their ``executed_at_tick``. Useful for scope triggers
+and cross-board sync.
+
+.. code-block:: python
+
+   model.push_marker(sequence_id=20, timestamp=t, marker_id=0)
+   model.push_marker(sequence_id=22, timestamp=t + 100, marker_id=5, width_ticks=5)
+
+**STREAM_GATE** — latched enable level on a chosen ``stream_gate_en``
+line. Opens gate 0, opens gate 1, then closes gate 0; the printed
+``stream_gate_en`` value walks ``0b00000000 → 0b00000001 →
+0b00000011 → 0b00000010`` over time. This is how an AXI-Stream RX/TX
+flow gets tick-accurate start/stop without software in the loop.
+
+.. code-block:: python
+
+   model.push_stream_gate(sequence_id=30, timestamp=t,       gate_id=0, enable=True)
+   model.push_stream_gate(sequence_id=32, timestamp=t + 200, gate_id=0, enable=False)
+
+**AXI_TDD** — single-cycle sync (and optional start) pulse for an
+``axi_tdd`` instance. Schedules a plain ``tdd_sync_o`` on instance 0
+and a ``tdd_sync_o + tdd_start_o`` combo on instance 1. The recorded
+events list shows the ``executed_at_tick`` and the ``start`` flag.
+This is the family that aligns AD9081 TX framing to the Tick
+device-time epoch.
+
+.. code-block:: python
+
+   model.push_tdd_sync(sequence_id=40, timestamp=t,      instance=0)
+   model.push_tdd_sync(sequence_id=41, timestamp=t + 50, instance=1, start=True)
+
+Each section closes by draining the one-entry completion window and
+printing the ``executed_at`` tick — useful for verifying that
+descriptors fired on the exact tick their timestamp came due.
+
+Late Policy and Error Handling
+------------------------------
+
+For more advanced scenarios involving late commands and overflow detection,
+refer to the unit tests in the ``tests/`` directory, which exercise the
+scheduler's edge cases extensively.

@@ -1,0 +1,168 @@
+# Scheduling Horizon and Late Policies on Real Hardware
+
+A hard-timed command only lands on its requested tick if it reaches the
+scheduler *before* that tick comes due. This example measures the two
+things that decide whether it does — the per-descriptor **submission
+latency** and the resulting **scheduling horizon** — and plots the
+outcome as a command's lead time shrinks from comfortably-future,
+through zero, into the past.
+
+The logic lives in {mod}`tick.horizon` and the runnable script is
+[`examples/scheduling_horizon_plot.py`](https://github.com/tfcollins/tick/blob/main/examples/scheduling_horizon_plot.py).
+Three hardware tests assert the robust invariants on every labgrid run.
+
+## Why a horizon exists
+
+Getting one descriptor into the IP is not free: each
+`command_descriptor` write is a dozen sysfs writes inside the driver
+plus a network round trip. How much that costs depends on the
+transport — the native pylibiio binding used here measures sub-millisecond
+per write, while the `iio_attr` CLI (a fresh subprocess per attribute,
+as the hardware tests use) is tens of milliseconds — and the horizon
+scales with whichever you use. The other example pages quantify the
+*clock*
+({doc}`example-timebase-calibration`) and prove commands land on it
+({doc}`example-timed-gpio-staircase`); this one quantifies the
+*deadline* — how far in the future a command must be scheduled to make
+it there in time — and shows what the three late policies do once a
+command misses:
+
+* `LATE_EXECUTE_NOW` — a past-due command still executes, on the next
+  clock, reporting `LATE_EXECUTED` with positive skew;
+* `LATE_DROP` (also the default when neither flag is set) — a past-due
+  command is discarded, reporting `LATE_DROPPED`, and never touches the
+  outputs.
+
+```{mermaid}
+flowchart TD
+    Sub["command_descriptor submitted<br/>(costs ~tens of ms/write)"] --> Due{"timestamp still<br/>in the future when<br/>it reaches the head?"}
+    Due -- yes --> Exec["EXECUTED<br/>skew = 0"]
+    Due -- "no (past-due)" --> Pol{LATE_EXECUTE_NOW set?}
+    Pol -- yes --> LE["LATE_EXECUTED<br/>fires now, skew > 0"]
+    Pol -- "no (drop, the default)" --> LD["LATE_DROPPED<br/>discarded, no output"]
+```
+
+## What the example does
+
+```{mermaid}
+sequenceDiagram
+    autonumber
+    participant Host as host (tick.horizon)
+    participant Tk as Tick scheduler (IIO)
+
+    Host->>Tk: measure_submission_latency — time N past-due LATE_DROP writes
+    Note over Host: median write cost -> burst-submission floor
+    Host->>Tk: read t0 = current_time_ticks
+    loop lead in 4000..-600 ms
+        Host->>Tk: GPIO_WRITE @ t0 + lead, REPORT_COMPLETION | policy
+    end
+    loop collect in submission order
+        Host->>Tk: poll completion, ack
+        Note over Host: record status + skew per lead
+    end
+    Host->>Host: classify + plot skew vs lead, coloured by outcome
+```
+
+The submission-latency probe uses past-due `LATE_DROP` descriptors, so
+each drops the instant it is queued — no output side effect, the queue
+stays empty, and the timed region is the write alone.
+
+## Running it
+
+```bash
+# Default LATE_EXECUTE_NOW policy:
+TICK_IIO_URI=ip:<target> python3 examples/scheduling_horizon_plot.py \
+    --out /tmp/tick-scheduling-horizon.png
+
+# LATE_DROP policy (past-due commands are discarded):
+TICK_IIO_URI=ip:<target> python3 examples/scheduling_horizon_plot.py \
+    --policy drop --out /tmp/tick-scheduling-horizon-drop.png
+
+# Or as an evidence stage of the labgrid hardware run:
+TICK_TIMING_DEMO=1 ADI_HDL_EVIDENCE_DIR=... TICK_LG_BASE_IMAGE=... \
+    hardware_tests/run_zcu102_hardware_tests.sh <zcu102-host> root
+```
+
+The script self-verifies the robust invariants (far-future commands on
+time, past-due commands late per policy) and exits nonzero on failure,
+writing the plot and its `-dark` variant either way.
+
+## A real run
+
+Captured on the `mini2` labgrid rig (ZCU102 + AD9081-FMCA-EBZ), default
+`LATE_EXECUTE_NOW` policy:
+
+```{literalinclude} _static/logs/tick-scheduling-horizon.log
+:language: text
+```
+
+```{image} _static/images/scheduling-horizon.png
+:alt: Tick scheduling horizon on mini2 — execution skew vs scheduled lead time, coloured by outcome
+:width: 100%
+:align: center
+:class: only-light
+```
+
+```{image} _static/images/scheduling-horizon-dark.png
+:alt: Tick scheduling horizon on mini2 — execution skew vs scheduled lead time, coloured by outcome (dark)
+:width: 100%
+:align: center
+:class: only-dark
+```
+
+## Reading the plot
+
+Each point is one command, placed at its scheduled lead time (x) and
+its measured execution skew (y), coloured by completion status:
+
+* **Green (`EXECUTED`, skew 0)** — comfortably-future commands reached
+  the scheduler in time and fired on their exact tick.
+* **Orange (`LATE_EXECUTED`, skew > 0)** — past-due commands (negative
+  lead) that still fired, on the next clock, under `LATE_EXECUTE_NOW`.
+  Their skew is essentially "how late" they were.
+* The dashed grey line marks the **burst-submission floor** — the
+  measured median write cost times the burst size (a few milliseconds
+  over the fast native binding). Commands scheduled inside that window
+  are the ones at risk of arriving late; the green region sits
+  comfortably beyond it.
+
+Notice the skew of the late points: a command scheduled 600 ms in the
+past executes ~600 ms late, one scheduled 100 ms in the past ~100 ms
+late — the skew *is* how past-due the command was, because a past-due
+command fires on the very next clock. Run with `--policy drop` and the
+orange past-due points turn red (`LATE_DROPPED`) at skew 0 — discarded
+rather than executed late.
+
+The exact on-time/late boundary drifts run-to-run with transport
+jitter, which is why the hardware tests assert only the two ends
+(far-future → on time, past-due → late) and leave the boundary itself
+to the plot.
+
+## The hardware tests behind it
+
+From `hardware_tests/test_scheduling_horizon_iio.py`, required (no
+skips) by the evidence verifier on every labgrid run:
+
+* `test_submission_latency_is_measurable_and_bounded` — the per-write
+  cost is positive and finite.
+* `test_far_future_commands_execute_on_time_and_past_due_execute_late`
+  — under `LATE_EXECUTE_NOW`, far-future commands land at zero skew and
+  past-due commands report `LATE_EXECUTED` with positive skew.
+* `test_past_due_commands_drop_under_late_drop_policy` — under
+  `LATE_DROP`, past-due commands report `LATE_DROPPED` and never
+  execute.
+
+`tests/test_horizon_helpers.py` covers the same code in pure simulation
+against a fake scheduler that models both late policies — no hardware
+attached.
+
+## Related pages
+
+* {doc}`example-timebase-calibration` — measures the clock the horizon
+  is expressed against.
+* {doc}`example-timed-gpio-staircase` — the companion "commands land on
+  schedule" example.
+* {doc}`theory-device-time` — the late-policy decision this example
+  exercises end to end.
+* {doc}`nco-hop-poc` — where the "hop spacing must absorb submission
+  latency" caveat this example quantifies first appeared.

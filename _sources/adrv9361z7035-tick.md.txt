@@ -1,0 +1,126 @@
+# ADRV9361-Z7035 (`lablp`) — Tick with AD9361 fast lock profile select
+
+The ADRV9361-Z7035 is an AD9361 on a Zynq-7035 SOM, here on the ADRV1CRR-FMC carrier
+at labgrid place `lablp`. This target puts the Tick scheduler into ADI's
+`projects/adrv9361z7035/ccfmc_lvds` reference design (`hdl_2026_r1`) and lets it
+drive the AD9361 `CTRL_IN[3:1]` pins, which select the active fast lock profile.
+The frequency-hop composite built on top of this lives in hopcap.
+
+## Prerequisites
+
+* Labgrid place `lablp` (ADRV9361-Z7035 on ADRV1CRR-FMC) with its stock Kuiper
+  `2023_R2_P1` SD card (`zynq-adrv9361-z7035-fmc`, kernel `6.1.70-284114-g2e8908932dfd`).
+  The card is never written.
+* ADI `hdl` on `hdl_2026_r1` and Vivado 2025.1 (CI builds on the `nemo` self-hosted runner).
+* An `adi-linux` tree at the Kuiper kernel commit and a 32-bit ARMv7 cross toolchain; the
+  module is built against `ci/lablp/kuiper-2023_r2_p1-zynq-adrv9361-z7035.config.gz`.
+* `bootgen` and `dtc` for the runtime load; for CI, `labgrid` and the `labgrid-plugins`
+  revision pinned in `labgrid-plugins.lock`.
+
+## What the integration adds
+
+- **Scheduler** on AXI-Lite at `0x44AA0000` (the address vrt49's
+  `adrv9361z7035_vrt49_sfp` design also uses), completion interrupt on `ps-14`.
+- **50 MHz timebase.** A clock wizard makes 50 MHz from FCLK0 (100 MHz), and the
+  scheduler sits behind an asynchronous AXI-Lite clock converter, the same
+  construction as the ZU11EG converter-clock timebase. One tick is 20 ns, about a
+  third of an AD9361 sample at 15.36 MSPS.
+- **CTRL_IN[3:1] from `gpio_out[2:0]`.** ADI's `system_top.v` sends all fifteen AD9361
+  control pins through one PS EMIO buffer. `scripts/prepare_adi_hdl_adrv9361z7035.py`
+  splits it: RESETB, SYNC and EN_AGC stay on EMIO 46:44, CTRL_IN0 on EMIO 40,
+  CTRL_OUT on EMIO 39:32, and CTRL_IN[3:1] come from IOB flip-flops clocked by the
+  tick clock, so the three pins change together. EMIO 43:41 read the pins back
+  through those output buffers.
+
+### Why 50 MHz and not 100 MHz
+
+With retained-slot repeats, the scheduler executes a repeat and reinserts it into its
+16-deep, 64-bit-keyed queue in one clock. On 7-series -2L fabric that path does not
+close at 100 MHz: an out-of-context run of Tick `main` on `xc7z035ifbg676-2L` misses
+by 0.27 ns, and vrt49's full ADRV9361 SFP build missed by 0.38 ns. Restructuring the
+path inside one cycle did not recover it reliably (run-to-run placement noise is about
+±0.3 ns). At 50 MHz there are about 10 ns to spare. The clock is made in the PL from
+FCLK0, not from a new PS FCLK, because the bitstream is loaded at runtime on the stock
+Kuiper boot, whose `ps7_init` owns the FCLK setup. It is deliberately not the AD9361
+data clock, which follows the sample rate and stops while the radio driver is
+rebound.
+
+## Fast lock profile select
+
+With Profile Pin Select (register `0x25A` D1) set, the Rx fast lock profile follows
+**CTRL_IN1 through CTRL_IN3**. We measured this on `lablp` in the first hopcap run
+(2026-11-25): with Tick on CTRL_IN[2:0] and CTRL_IN3 high, selected profile `{1, code[2], code[1]}` for every
+code). This target therefore puts Tick's 3-bit code on CTRL_IN[3:1]. The Tx fast lock
+registers at `0x29A` are identical and apply to the Tx profiles, so with Pin
+Select enabled in both, one 3-bit code selects the RX and the TX profile of the same
+index at the same moment. Pin Select is only valid with Mode Enable (D0) set, which
+the driver sets when a profile is recalled. The stored profiles are written with the
+`fastlock_store` attribute (`fastlock_save` only reads one back); see
+{doc}`pluto-fastlock-hop` for the configuration example.
+
+An end-to-end RF check of the profile select lives in hopcap: its `adrv9361` profile hops RX
+and TX through these pins, and every hop lands 2.2–13.4 µs after its scheduled Tick timestamp,
+inside a 1–15 µs window. See hopcap's
+[Run on the ADRV9361-Z7035](https://tfcollins.github.io/hopcap/how-to/adrv9361-lablp.html).
+A pin readback alone (this repository's CTRL_IN check) cannot tell which profile the AD9361
+loaded.
+
+## Build
+
+```bash
+git clone --branch hdl_2026_r1 https://github.com/analogdevicesinc/hdl.git adi-hdl
+source /tools/Xilinx/2025.1/Vivado/settings64.sh
+EVIDENCE_DIR=/tmp/tick-z7035-build scripts/build_adi_hdl_tick_adrv9361z7035.sh adi-hdl
+scripts/verify_tick_evidence.py adi-hdl /tmp/tick-z7035-build
+```
+
+## Deploy on `lablp`
+
+The SD card keeps its stock Kuiper image; nothing is written to it. After a normal
+boot, `scripts/lablp_tick_runtime_load.sh` (run on the board) unbinds the AD9361 data
+path, loads the Tick bitstream through the FPGA manager, rebinds the radio so it
+re-tunes its LVDS interface against the new PL, applies
+`kernel/dts/zynq-adrv9361z7035-tick-scheduler.dtso` and inserts the kernel module. A
+power cycle returns the board to stock. See
+`kernel/dts/zynq-adrv9361z7035-tick-scheduler.README.md`.
+
+## Status
+
+Hand-run on `lablp` on 2026-11-25 with `scripts/run_lablp_repeat_hardware_test.sh`
+(the CI workflow `lablp-repeat-hil.yml` runs the same script):
+
+- the bitstream (routed WNS +0.215 ns, WHS +0.026 ns; CTRL_IN registers packed in the
+  IOBs) loaded at runtime on the stock Kuiper boot, the AD9361 re-probed and the
+  scheduler probed at 50 MHz;
+- the finite-repeat test passed;
+- all eight CTRL_IN codes read back exactly on the pins, each GPIO_WRITE EXECUTED with
+  zero skew;
+- the board was released and powered off.
+
+A ten-run diagnostic of the repeat test also showed every occurrence executing on its
+tick. With the old 2 s period, one in thirty ran late because the host's completion read
+and ACK stalled for 2.9 s on the network control path and the one-entry completion
+window held the next occurrence; the test now uses a 5 s period.
+
+The CI workflow `lablp-repeat-hil.yml` passed on Tick `main` at `d2174f2` on 2026-11-28: the
+same runtime load, the finite-repeat test, and all eight CTRL_IN codes EXECUTED with zero skew
+and read back on the pins. `support.json` lists timed GPIO on this target as validated (tier 2)
+on that workflow. FastLock hopping is listed as integration artifacts here: Tick drives the
+profile pins, and the RF hop itself is validated in hopcap's `adrv9361` profile.
+
+## Reproduce and evidence
+
+```bash
+# Run the CI job on main (no inputs; it also runs on every push to main):
+gh workflow run lablp-repeat-hil.yml -R tfcollins/tick --ref main
+gh run list -R tfcollins/tick --workflow lablp-repeat-hil.yml --limit 3
+
+# Board-free contract check of the workflow, runner and CTRL_IN verifier:
+python -m pytest tests/test_lablp_repeat_hil_contract.py -q
+```
+
+Passing runs on `main`:
+[46171172413](https://github.com/tfcollins/tick/actions/runs/46171172413) at `d2174f2` and
+[46456331206](https://github.com/tfcollins/tick/actions/runs/46456331206) at `f076cba`.
+Design PRs: [#49](https://github.com/tfcollins/tick/pull/49) (integration),
+[#48](https://github.com/tfcollins/tick/pull/48) (FastLock pin select fix).

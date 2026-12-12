@@ -1,0 +1,172 @@
+# Capture SPI Transactions from Existing Linux Drivers
+
+Tick can automate the *observation* and validation phase of turning an existing
+Linux SPI driver's writes into a replayable sequence. The `tick-spi-capture`
+tool records Linux SPI-core tracepoints, imports the successful TX transfers,
+and produces a reviewable JSON artifact. It deliberately does **not** replay
+anything during capture.
+
+```{important}
+The source Linux controller and Tick's FPGA-local SPI engine must never drive
+the same device pins at the same time. Capture while Linux owns the bus. Before
+replay, make a documented mux/ownership handoff and verify the target's state.
+```
+
+## Under the hood
+
+```{mermaid}
+flowchart TB
+    A[Existing kernel<br/>driver] -->|spi_sync / spi_write| B[Linux SPI core]
+    B -->|tracepoint| C[spi_transfer_start<br/>TX bytes + bus + CS]
+    B --> D[Linux SPI controller]
+    D --> E[Device pins<br/>CS / SCLK / MOSI]
+    C --> F[trace-cmd report]
+    F --> G[tick-spi-capture import]
+    G -->|explicit CS map +<br/>chosen half period| H[Tick JSON sequence]
+    H --> I[SpiSequence.schedule]
+    I --> J[Timed descriptor queue]
+    J --> K[FPGA-local<br/>mode-0 SPI engine]
+```
+
+The tracepoint is emitted at the Linux SPI-core transfer boundary. It records
+transaction ordering, physical Linux bus and chip select, transfer length, and
+up to 64 TX/RX bytes. The importer keeps only writes that fit the current Tick
+SPI engine: one through four TX bytes, mode-0 MSB-first replay, and an explicit
+mapping from Linux physical `(bus, CS)` to a Tick FPGA chip-select output.
+
+```{mermaid}
+sequenceDiagram
+    participant D as Kernel device driver
+    participant S as Linux SPI core
+    participant T as trace-cmd
+    participant I as Tick importer
+    participant Q as Tick scheduler
+    participant F as FPGA SPI engine
+
+    D->>S: spi_sync(message)
+    S->>T: spi_transfer_start (TX bytes)
+    S->>S: transfer on source SPI controller
+    T-->>I: trace-cmd report
+    I->>I: validate/map/serialize JSON
+    Note over I,F: Later, after bus ownership handoff
+    I->>Q: schedule at device timestamp
+    Q->>F: launch each descriptor
+    F-->>F: shift MOSI and release CS
+```
+
+A descriptor completion records the launch tick, not the last SCLK edge. The
+replay scheduler spaces every launch by the prior transaction's wire duration:
+`2 * bit_count * half_period_ticks`, plus any configured idle gap. It requests
+a completion only for the final transfer so Tick's one-entry completion window
+does not stall the recorded sequence.
+
+## Install and capture
+
+Install Tick on the host that runs the existing driver:
+
+```bash
+python3 -m pip install -e '.[test,docs]'
+# trace-cmd is supplied by the host distribution, commonly a trace-cmd package.
+tick-spi-capture --help
+```
+
+Run capture as root (or with equivalent tracefs permissions), placing the driver
+action after `--`:
+
+```bash
+sudo tick-spi-capture capture \
+  --output /tmp/ad9081-init.spi.report \
+  -- your-device-setup-command --profile hop
+```
+
+The command runs this safe capture pipeline:
+
+```text
+trace-cmd record -e spi:spi_transfer_start -e spi:spi_transfer_stop -- ACTION
+trace-cmd report -i trace.dat > ad9081-init.spi.report
+```
+
+It does not change driver ownership, program an FPGA, or transmit through the
+Tick SPI controller. Inspect the resulting report before import.
+
+## Import and validate for Tick replay
+
+The importer requires a deliberate chip-select map. `0.2=4` means physical
+Linux `spi0`, chip select 2 is wired to Tick FPGA SPI output 4 **after** the
+ownership/mux handoff. This mapping is electrical configuration, not something
+that can be inferred from an ftrace line.
+
+```bash
+# The half period is selected for the destination Tick device clock.
+tick-spi-capture import /tmp/ad9081-init.spi.report \
+  --output /tmp/ad9081-init.tick.json \
+  --chip-select-map 0.2=4 \
+  --half-period-ticks 5
+```
+
+Example JSON output:
+
+```json
+{
+  "format": "tick-spi-sequence/v1",
+  "transfers": [
+    {
+      "chip_select": 4,
+      "tx_word": "0x001234ab",
+      "bit_count": 24,
+      "half_period_ticks": 5
+    }
+  ],
+  "warnings": []
+}
+```
+
+The import exits nonzero when no transfer is replayable. It writes warnings for
+unmapped devices, RX-only transfers, incomplete trace buffers, and writes over
+four bytes. That makes unsupported captures visible in CI or an operator
+workflow rather than silently altering a device protocol.
+
+## What the tool cannot infer
+
+The tracepoint does not carry a complete portable electrical contract. Before
+replay, confirm from the device driver, device tree, and board wiring:
+
+| Property | Tool behavior | Required operator decision |
+| --- | --- | --- |
+| Chip select | Requires `--chip-select-map` | Verify mux and physical pin route |
+| SPI mode / bit order | Current Tick RTL is mode-0, MSB-first only | Reject or extend RTL for other modes |
+| Clock rate | Requires `--half-period-ticks` | Convert desired destination SCLK to Tick clock ticks |
+| Delay / `cs_change` | Not inferred into replay JSON | Preserve only after the sequence format and RTL support it |
+| Reads / MISO | Rejected for replay | Add readback RTL/API or keep the operation on Linux |
+| 5+ byte write | Rejected, not split | Add a wider engine or a device-approved splitting codec |
+| Trace buffer >64 bytes | Rejected as truncated | Add a device-driver hook or capture externally |
+
+For an unmodified driver needing exact clocking, delays, or unsupported modes,
+use an SPI logic analyzer on CS/SCLK/MOSI/MISO, or add a narrow hook around the
+driver's `spi_sync()`, `spi_write()`, or `regmap_spi` submission. A driver-owned
+hook can export full transfer metadata—TX bytes, speed, bits per word,
+`delay_usecs`, and `cs_change`—without relying on tracepoint limits.
+
+## From JSON to a timed sequence
+
+The JSON is intentionally a review artifact. A host application should parse it
+into `SpiTransfer` values only after checking the device-specific framing and
+then schedule it on the actual Tick device:
+
+```python
+from tick import SpiSequence, SpiTransfer
+
+sequence = SpiSequence(
+    (SpiTransfer(chip_select=4, tx_word=0x1234AB, bit_count=24, half_period_ticks=5),)
+)
+sequence.schedule(
+    device.push_spi,
+    sequence_id=500,
+    start_timestamp=desired_device_tick,
+    inter_transfer_idle_ticks=4,
+)
+```
+
+Use the existing [recorded driver sequence guide](example-recorded-spi-sequence)
+when the driver is directly extensible in Python or at a device-specific
+register-write boundary.

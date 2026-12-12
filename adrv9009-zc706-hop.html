@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This how-to covers Tick on the ADRV9009 (Talise) on the ZC706 carrier — labgrid place nemo, which boots on demand through the lab coordinator. The dual-Talise ADRV9009-ZU11EG (place tron) is now also hardware-validated, via a JTAG production boot." name="description" />
+
+    <title>ADRV9009 on ZC706 (nemo) — hardware-validated ADRV9009 target &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="ADRV9361-Z7035 (lablp) — Tick with AD9361 fast lock profile select" href="adrv9361z7035-tick.html" />
+    <link rel="prev" title="PlutoSDR fastlock hopping via timed GPIO (PoC)" href="pluto-fastlock-hop.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a><ul>
+<li><a class="reference internal" href="#prerequisites">Prerequisites</a></li>
+<li><a class="reference internal" href="#what-this-target-validates">What this target validates</a></li>
+<li><a class="reference internal" href="#integration">Integration</a></li>
+<li><a class="reference internal" href="#bring-up-on-nemo">Bring-up on <code class="docutils literal notranslate"><span class="pre">nemo</span></code></a></li>
+<li><a class="reference internal" href="#talise-fhm-frequency-hopping-planned">Talise FHM (frequency hopping) — planned</a></li>
+<li><a class="reference internal" href="#repeat-hil-in-ci">Repeat HIL in CI</a><ul>
+<li><a class="reference internal" href="#reproduce">Reproduce</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#related-pages">Related pages</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="adrv9009-on-zc706-nemo-hardware-validated-adrv9009-target">
+<h1>ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target<a class="headerlink" href="#adrv9009-on-zc706-nemo-hardware-validated-adrv9009-target" title="Link to this heading"></a></h1>
+<p>This how-to covers Tick on the <strong>ADRV9009</strong> (Talise) on the <strong>ZC706</strong>
+carrier — labgrid place <code class="docutils literal notranslate"><span class="pre">nemo</span></code>, which boots on demand through the lab
+coordinator. The dual-Talise
+<a class="reference internal" href="adrv9009-zu11eg-bringup.html"><span class="std std-doc">ADRV9009-ZU11EG</span></a> (place <code class="docutils literal notranslate"><span class="pre">tron</span></code>) is now
+also hardware-validated, via a JTAG production boot.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><strong>Validated (scheduler, timed GPIO) on real silicon, and in CI.</strong> The workflow
+<code class="docutils literal notranslate"><span class="pre">zc706-repeat-hil.yml</span></code> builds the <code class="docutils literal notranslate"><span class="pre">hdl_2026_r1</span></code> bitstream, loads it at runtime on the
+stock Kuiper card on <code class="docutils literal notranslate"><span class="pre">nemo</span></code>, and runs the finite-repeat test. It passed on <code class="docutils literal notranslate"><span class="pre">main</span></code> at
+<code class="docutils literal notranslate"><span class="pre">f076cba</span></code>
+(<a class="icon link reference external" href="https://github.com/tfcollins/tick/actions/runs/46456331252" target="_blank">run 46456331252</a>), and
+<code class="docutils literal notranslate"><span class="pre">support.json</span></code> lists ADRV9009/ZC706 timed GPIO as validated (tier 2) on that workflow.
+Tick runs on a <strong>50 MHz</strong> PL timebase here, not 100 MHz. The Talise FHM <em>hop</em> on this
+board is still planned (tracked in
+<a class="icon link reference external" href="https://github.com/tfcollins/datax_sdk_sdr/issues/11" target="_blank">datax_sdk_sdr#11</a>).</p>
+</div>
+<section id="prerequisites">
+<h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Labgrid place <code class="docutils literal notranslate"><span class="pre">nemo</span></code> (ADRV9009 on ZC706, Zynq-7045), booted from its stock Kuiper
+<code class="docutils literal notranslate"><span class="pre">2023_R2_P1</span></code> SD card. The SD card is never written.</p></li>
+<li><p>ADI <code class="docutils literal notranslate"><span class="pre">hdl</span></code> checkout on <code class="docutils literal notranslate"><span class="pre">hdl_2026_r1</span></code> and Vivado 2025.1 (the workflow builds on the
+<code class="docutils literal notranslate"><span class="pre">nemo</span></code> self-hosted runner).</p></li>
+<li><p>A 32-bit ARMv7 cross toolchain and an <code class="docutils literal notranslate"><span class="pre">adi-linux</span></code> tree at the Kuiper kernel commit
+(<code class="docutils literal notranslate"><span class="pre">6.1.70-284114-g2e8908932dfd</span></code>). Kuiper 2023_R2_P1 ships one Zynq-7000 kernel, so the
+module is built against the committed
+<code class="docutils literal notranslate"><span class="pre">ci/lablp/kuiper-2023_r2_p1-zynq-adrv9361-z7035.config.gz</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bootgen</span></code> (for the byte-swapped <code class="docutils literal notranslate"><span class="pre">.bin</span></code>), <code class="docutils literal notranslate"><span class="pre">dtc</span></code>, and for the CI path <code class="docutils literal notranslate"><span class="pre">labgrid</span></code> with
+the pinned <code class="docutils literal notranslate"><span class="pre">labgrid-plugins</span></code> (<code class="docutils literal notranslate"><span class="pre">labgrid-plugins.lock</span></code>).</p></li>
+</ul>
+</section>
+<section id="what-this-target-validates">
+<h2>What this target validates<a class="headerlink" href="#what-this-target-validates" title="Link to this heading"></a></h2>
+<p>The Tick scheduler is inserted on the ZC706 ADRV9009 reference design
+(<code class="docutils literal notranslate"><span class="pre">projects/adrv9009/zc706</span></code>) purely on AXI-Lite. The board-agnostic
+timing examples then validate it on real hardware over the network IIO
+context — no external pin required:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="example-timebase-calibration.html"><span class="doc">Timebase Calibration on Real Hardware</span></a> — the measured tick rate matches
+the advertised <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code> (50 MHz, FCLK_CLK0 divided by two in the PL).</p></li>
+<li><p><a class="reference internal" href="example-timed-gpio-staircase.html"><span class="doc">Timed GPIO Staircase on Real Hardware</span></a> — timed <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code>s execute on
+their exact ticks with zero skew, and the wall-clock span tracks the
+schedule.</p></li>
+<li><p><a class="reference internal" href="example-scheduling-horizon.html"><span class="doc">Scheduling Horizon and Late Policies on Real Hardware</span></a> — submission latency and the
+late-policy boundary on this board.</p></li>
+</ul>
+</section>
+<section id="integration">
+<h2>Integration<a class="headerlink" href="#integration" title="Link to this heading"></a></h2>
+<p>The <a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/hdl/projects/adrv9009/zc706/tick_adrv9009_zc706.tcl" target="_blank">integration TCL</a>
+drops the scheduler in at block-design address <strong>0x7C460000</strong> (free,
+above the ADRV9009 DMAs), IRQ <strong>ps-14</strong>. The scheduler runs on its own
+<strong>50 MHz</strong> timebase, made in the PL from FCLK0 (<code class="docutils literal notranslate"><span class="pre">sys_cpu_clk</span></code>, 100 MHz) by a clock
+wizard and reached through an asynchronous AXI-Lite clock converter, as on the
+<a class="reference internal" href="adrv9361z7035-tick.html"><span class="std std-doc">ADRV9361-Z7035</span></a>. With retained-slot repeats the scheduler
+does not close timing at 100 MHz on this Z7045 -2 either (hdl_2026_r1 build of
+2026-11-30: WNS −0.642 ns, every failing path inside the scheduler). The
+earlier hand validation (<code class="docutils literal notranslate"><span class="pre">hdl_2023_r2</span></code>; timebase measured 99.9975 MHz, −25 ppm,
+and the core scheduler tests passed) ran a 100 MHz Tick. The 50 MHz results recorded here are
+from the finite-repeat test only.
+This is a Zynq-7000 design, so the driver uses the PL address directly
+(no ZynqMP aperture) — the <a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.dtsi" target="_blank">devicetree
+fragment</a>
+carries <code class="docutils literal notranslate"><span class="pre">reg</span> <span class="pre">=</span> <span class="pre">&lt;0x7c460000</span> <span class="pre">0x1000&gt;</span></code> (single-cell, like the base ZC706
+adrv9009 DMAs).</p>
+<p>The scheduler’s timed outputs are left internal for this build: the
+validation path is entirely over AXI, so nothing needs to reach a pin.</p>
+</section>
+<section id="bring-up-on-nemo">
+<h2>Bring-up on <code class="docutils literal notranslate"><span class="pre">nemo</span></code><a class="headerlink" href="#bring-up-on-nemo" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># (1) Patch an ADI hdl_2026_r1 checkout (Vivado 2025.1) and build the ZC706 bitstream:</span>
+python3<span class="w"> </span>scripts/prepare_adi_hdl_adrv9009_zc706.py<span class="w"> </span>/path/to/adi-hdl
+scripts/build_adi_hdl_tick_adrv9009_zc706.sh<span class="w"> </span>/path/to/adi-hdl<span class="w">   </span><span class="c1"># -&gt; adrv9009_zc706.bit</span>
+
+<span class="c1"># (2) Cross-build the 32-bit ARMv7 module against the target's kernel:</span>
+scripts/build_adi_linux_tick_module.sh<span class="w"> </span>--arch<span class="w"> </span>arm<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--linux-dir<span class="w"> </span>/path/to/adi-linux<span class="w"> </span>--config<span class="w"> </span>&lt;nemo<span class="w"> </span>/proc/config.gz&gt;<span class="w"> </span>--work-dir<span class="w"> </span>/tmp/tick-kbuild-armhf
+
+<span class="c1"># (3) The Zynq-7000 FPGA manager wants a byte-swapped .bin, not a raw .bit:</span>
+bootgen<span class="w"> </span>-image<span class="w"> </span>tick.bif<span class="w"> </span>-arch<span class="w"> </span>zynq<span class="w"> </span>-process_bitstream<span class="w"> </span>bin<span class="w">   </span><span class="c1"># -&gt; adrv9009_zc706.bit.bin</span>
+
+<span class="c1"># (4) Boot nemo through labgrid, then on the target:</span>
+<span class="c1">#   echo tick-zc706.bin &gt; /sys/class/fpga_manager/fpga0/firmware   # program PL</span>
+<span class="c1">#   cat tick-zc706.dtbo &gt; /sys/kernel/config/device-tree/overlays/tick/dtbo   # add node</span>
+<span class="c1">#   insmod axi_timed_command_scheduler.ko ; systemctl restart iiod</span>
+
+<span class="c1"># (5) Validate over the network IIO context:</span>
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;nemo-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timebase_calibration_plot.py
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;nemo-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timed_gpio_staircase_plot.py
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;nemo-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/scheduling_horizon_plot.py
+</pre></div>
+</div>
+<p>Key Zynq-7000 specifics learned on <code class="docutils literal notranslate"><span class="pre">nemo</span></code>: the FPGA manager (<code class="docutils literal notranslate"><span class="pre">Xilinx</span> <span class="pre">Zynq</span> <span class="pre">FPGA</span> <span class="pre">Manager</span></code>) rejects a raw <code class="docutils literal notranslate"><span class="pre">.bit</span></code> (“could not find a sync word”)
+and needs a <strong>byte-swapped <code class="docutils literal notranslate"><span class="pre">.bin</span></code></strong>; the runtime overlay targets the
+<code class="docutils literal notranslate"><span class="pre">fpga-axi&#64;0</span></code> node (label <code class="docutils literal notranslate"><span class="pre">fpga_axi</span></code>, single address/size cells); and
+the module is <strong>32-bit ARMv7</strong> (<code class="docutils literal notranslate"><span class="pre">ARCH=arm</span></code>, same as PlutoSDR, not the
+ARMv8 ZCU102/ZU11EG module). The kernel is the same ADI 2023_r2_p1
+commit as the aarch64 targets, so the vermagic matches. See the
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.README.md" target="_blank">devicetree README</a>
+and the runtime overlay
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/kernel/dts/zynq-zc706-adrv9009-tick-scheduler.dtso" target="_blank"><code class="docutils literal notranslate"><span class="pre">zynq-zc706-adrv9009-tick-scheduler.dtso</span></code></a>.</p>
+</section>
+<section id="talise-fhm-frequency-hopping-planned">
+<h2>Talise FHM (frequency hopping) — planned<a class="headerlink" href="#talise-fhm-frequency-hopping-planned" title="Link to this heading"></a></h2>
+<p>The ADRV9009 GPIO pins (<code class="docutils literal notranslate"><span class="pre">adrv9009_gpio_00..18</span></code>) are already routed to
+FMC in the ZC706 <code class="docutils literal notranslate"><span class="pre">system_top.v</span></code>, so wiring the Talise FHM trigger is
+more direct here than on <code class="docutils literal notranslate"><span class="pre">tron</span></code>: externalize a <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> slice, mux it
+onto one <code class="docutils literal notranslate"><span class="pre">adrv9009_gpio_*</span></code> net, and set the adrv9009 node’s
+<code class="docutils literal notranslate"><span class="pre">adi,fhm-config-fhm-gpio-pin</span></code> to the matching Talise ARM GPIO with FHM
+in <code class="docutils literal notranslate"><span class="pre">TAL_FHM_GPIO_MODE</span></code> (a low-to-high pulse triggers a hop). The
+scheduler is validated first; the hop is the next milestone
+(<a class="icon link reference external" href="https://github.com/tfcollins/datax_sdk_sdr/issues/11" target="_blank">datax_sdk_sdr#11</a>).</p>
+</section>
+<section id="repeat-hil-in-ci">
+<h2>Repeat HIL in CI<a class="headerlink" href="#repeat-hil-in-ci" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">.github/workflows/zc706-repeat-hil.yml</span></code> builds the exact-part bitstream on nemo,
+cross-builds the 32-bit ARMv7 module, and books the board through labgrid (<code class="docutils literal notranslate"><span class="pre">adi-lg</span> <span class="pre">request</span> <span class="pre">--part</span> <span class="pre">adrv9009</span> <span class="pre">--carrier</span> <span class="pre">zc706</span> <span class="pre">--power-down</span></code>). On the stock Kuiper card,
+<code class="docutils literal notranslate"><span class="pre">scripts/zc706_tick_runtime_load.sh</span></code> loads the byte-swapped <code class="docutils literal notranslate"><span class="pre">.bin</span></code> through the FPGA
+manager, applies the overlay and inserts the module, then the finite-repeat test
+(<code class="docutils literal notranslate"><span class="pre">test_can_execute_three_occurrence_gpio_repeat</span></code>) runs and
+<code class="docutils literal notranslate"><span class="pre">scripts/verify_tick_evidence.py</span> <span class="pre">zc706-repeat</span></code> checks the evidence. The SD card is
+never written, and a power cycle restores stock Kuiper.</p>
+<p>The PL reload resets the ADRV9009’s JESD204 link, so only the scheduler is under test
+here; the transceiver devices are not required after the load. The module is built
+against the lablp kernel config: Kuiper 2023_R2_P1 ships one Zynq-7000 kernel, and the
+verifier fails the run if the board’s <code class="docutils literal notranslate"><span class="pre">/proc/config.gz</span></code> ever differs.</p>
+<p>A hand run of the same scripts on <code class="docutils literal notranslate"><span class="pre">nemo</span></code> on 2026-11-30 passed: the FPGA manager loaded
+the 50 MHz bitstream (WNS +0.085 ns), the scheduler probed at 50 MHz with queue depth
+16, and the repeat test passed.</p>
+<section id="reproduce">
+<h3>Reproduce<a class="headerlink" href="#reproduce" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Run the CI job on main (the workflow has no inputs; it also runs on every push to main):</span>
+gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>zc706-repeat-hil.yml<span class="w"> </span>-R<span class="w"> </span>tfcollins/tick<span class="w"> </span>--ref<span class="w"> </span>main
+gh<span class="w"> </span>run<span class="w"> </span>list<span class="w"> </span>-R<span class="w"> </span>tfcollins/tick<span class="w"> </span>--workflow<span class="w"> </span>zc706-repeat-hil.yml<span class="w"> </span>--limit<span class="w"> </span><span class="m">3</span>
+
+<span class="c1"># Local checks that need no board (the workflow contract and the evidence verifier):</span>
+python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/test_zc706_repeat_hil_contract.py<span class="w"> </span>-q
+</pre></div>
+</div>
+<p>Evidence: the passing <code class="docutils literal notranslate"><span class="pre">main</span></code> run above
+(<a class="icon link reference external" href="https://github.com/tfcollins/tick/actions/runs/46456331252" target="_blank">46456331252</a>, both
+<code class="docutils literal notranslate"><span class="pre">synth-zc706</span></code> and <code class="docutils literal notranslate"><span class="pre">repeat-hil</span></code> jobs), commit <code class="docutils literal notranslate"><span class="pre">ad98616</span></code> (50 MHz timebase) and PR
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/pull/55" target="_blank">#55</a>.</p>
+</section>
+</section>
+<section id="related-pages">
+<h2>Related pages<a class="headerlink" href="#related-pages" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="adrv9009-fhm-hop.html"><span class="doc">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on tron)</span></a> — the ZU11EG/<code class="docutils literal notranslate"><span class="pre">tron</span></code> ADRV9009 integration
+(same chip, integration-artifacts tier).</p></li>
+<li><p><a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> — the validated AD9081/ZCU102 reference.</p></li>
+<li><p><a class="reference internal" href="example-timebase-calibration.html"><span class="doc">Timebase Calibration on Real Hardware</span></a> — the first bring-up check on any
+new board.</p></li>
+<li><p><a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> — the IP being integrated.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="pluto-fastlock-hop.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">PlutoSDR fastlock hopping via timed GPIO (PoC)</a>
+    <a href="adrv9361z7035-tick.html" title="Next document (Alt+Shift+RightArrow)" class="next">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

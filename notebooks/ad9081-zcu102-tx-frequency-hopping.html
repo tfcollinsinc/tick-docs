@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This executable notebook follows a four-profile transmit frequency-hop from Tick profile-selection descriptors through an AD9081 RX capture. It has two deliberately distinct modes:" name="description" />
+
+    <title>AD9081/ZCU102 scheduled profile selection and TX frequency hopping &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="../_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="AD9081 NCO Hopping via Timed GPIO (PoC)" href="../nco-hop-poc.html" />
+    <link rel="prev" title="Recording an Existing Driver’s SPI Sequence" href="../example-recorded-spi-sequence.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".ipynb">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="../index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a><ul>
+<li><a class="reference internal" href="#architecture">Architecture</a></li>
+<li><a class="reference internal" href="#timing-sequence">Timing sequence</a></li>
+<li><a class="reference internal" href="#acquire-or-synthesize-the-capture">Acquire or synthesize the capture</a></li>
+<li><a class="reference internal" href="#in-band-stft-waterfall-and-tone-verification">In-band STFT waterfall and tone verification</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="../index.html">
+      <img class="only-light" src="../_static/logo.svg"/>
+      <img class="only-dark" src="../_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="ad9081-zcu102-scheduled-profile-selection-and-tx-frequency-hopping">
+<h1>AD9081/ZCU102 scheduled profile selection and TX frequency hopping<a class="headerlink" href="#ad9081-zcu102-scheduled-profile-selection-and-tx-frequency-hopping" title="Link to this heading"></a></h1>
+<p>This executable notebook follows a four-profile transmit frequency-hop from Tick profile-selection descriptors through an AD9081 RX capture. It has two deliberately distinct modes:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">simulate</span></code> (default):</strong> deterministic complex samples; every rendered or printed result is labeled <strong>SIMULATION</strong>. It proves the analysis and evidence pipeline, not hardware timing.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">hardware</span></code>:</strong> invokes the provisioned end-to-end demo and retains its live capture/results. It does not provision, contact, or configure a target unless the execution wrapper is explicitly placed in hardware mode.</p></li>
+</ul>
+<p>The current bench path has two timing domains: Tick hard-times the GPIO profile selection, then software issues <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> about 200 ms later before each short RX capture. The final assertion proves four ordered, in-band dwell tones; it does <strong>not</strong> prove that the RF transition occurred at the scheduled Tick edge.</p>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading"></a></h2>
+<p><img alt="Host/Jupyter through timed FPGA GPIO selection, software FTW loading, and AD9081 RF loopback to DMA/STFT" src="../_images/ad9081-ffh-notebook-architecture.svg" /></p>
+<p>Tick schedules FPGA-local GPIO writes so the five-bit profile index and GPIO5 strobe are deterministic at the requested device tick. On the tested silicon, GPIO5 does not generate the DDSM load event. A later, software-mediated <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> applies the selected NCO value before each capture (nominally about 200 ms after selection). The SMA loopback returns the resulting RF dwell to AD9081 RX; DMA delivers complex samples for the same <code class="docutils literal notranslate"><span class="pre">tick.ffh</span></code> STFT and tone verification used by repository examples.</p>
+<p>Therefore, the scheduled tick does not directly apply the RF NCO transition. The stitched captures demonstrate the ordered four-tone TX user story, while scheduler completions separately prove the timing of the GPIO profile-selection commands.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Reproducible mode and artifact locations</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span>
+
+<span class="n">matplotlib</span><span class="o">.</span><span class="n">use</span><span class="p">(</span><span class="s2">"Agg"</span><span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span><span class="p">,</span> <span class="n">display</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">tick.ffh</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ffh</span>
+
+<span class="n">repo_root</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="k">assert</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"src"</span> <span class="o">/</span> <span class="s2">"tick"</span> <span class="o">/</span> <span class="s2">"ffh.py"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">(),</span> <span class="s2">"execute from the repository root"</span>
+<span class="n">mode</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"TICK_FFH_NOTEBOOK_MODE"</span><span class="p">,</span> <span class="s2">"simulate"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<span class="k">assert</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"simulate"</span><span class="p">,</span> <span class="s2">"hardware"</span><span class="p">},</span> <span class="sa">f</span><span class="s2">"unsupported notebook mode: </span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">"</span>
+<span class="n">mode_label</span> <span class="o">=</span> <span class="s2">"SIMULATION"</span> <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"simulate"</span> <span class="k">else</span> <span class="s2">"HARDWARE"</span>
+<span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"TICK_FFH_NOTEBOOK_OUTPUT_DIR"</span><span class="p">,</span> <span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"notebook-output"</span><span class="p">)</span>
+<span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="n">output_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">waterfall_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"TICK_FFH_NOTEBOOK_WATERFALL_OUT"</span><span class="p">,</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"ad9081-ffh-waterfall.png"</span><span class="p">)</span>
+<span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="n">capture_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"ad9081-ffh-capture.npz"</span>
+<span class="n">results_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"ad9081-ffh-results.json"</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> provenance: mode=</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">; artifact labels are relative and sanitized"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>HARDWARE provenance: mode=hardware; artifact labels are relative and sanitized
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="timing-sequence">
+<h2>Timing sequence<a class="headerlink" href="#timing-sequence" title="Link to this heading"></a></h2>
+<p>The index setup and strobe pulse are separate timed writes, but neither directly loads the NCO on the current bench. Before each stitched dwell capture, software sends <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> after the nominal 200 ms settle delay.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Tick time       t_select - setup       t_select              about t_select + 200 ms
+index[4:0]    ───────╲════ profile N ═══════════════════════════════════════════════
+GPIO5 strobe  ───────────────╭────╮─────────────────────────────────────────────────
+software      ─────────────────────────────────────────────────── FTW_LOAD_REQ ─────
+AD9081 TX     ───── previous loaded FTW ───────────────────────── profile N dwell ──
+                     hard-timed selection                         software transfer
+</pre></div>
+</div>
+<p>The setup interval prevents index/strobe ambiguity. Scheduler completions establish the profile-selection command timing; the captured stitched dwells establish tone order and frequency only.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Rendered timing diagram</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">gridspec_kw</span><span class="o">=</span><span class="p">{</span><span class="s2">"hspace"</span><span class="p">:</span> <span class="mf">0.12</span><span class="p">})</span>
+<span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">200.0</span><span class="p">,</span> <span class="mf">201.0</span><span class="p">])</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="s2">"post"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#4c78a8"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.5</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">],</span> <span class="p">[</span><span class="s2">"old"</span><span class="p">,</span> <span class="s2">"profile N"</span><span class="p">])</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="s2">"post"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#e45756"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.5</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"GPIO5"</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">where</span><span class="o">=</span><span class="s2">"post"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#54a24b"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">2.5</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"FTW load"</span><span class="p">)</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"time relative to scheduled profile selection (ms, conceptual)"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">:</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#72b7b2"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"scheduled GPIO selection"</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#f2cf5b"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">":"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"software FTW load"</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> — hard-timed selection, software-mediated NCO transfer"</span><span class="p">,</span> <span class="n">fontweight</span><span class="o">=</span><span class="s2">"bold"</span>
+<span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">subplots_adjust</span><span class="p">(</span><span class="n">top</span><span class="o">=</span><span class="mf">0.86</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="mf">0.12</span><span class="p">,</span> <span class="n">right</span><span class="o">=</span><span class="mf">0.97</span><span class="p">,</span> <span class="n">bottom</span><span class="o">=</span><span class="mf">0.14</span><span class="p">)</span>
+<span class="n">timing_png</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">()</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">timing_png</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">120</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">Image</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">timing_png</span><span class="o">.</span><span class="n">getvalue</span><span class="p">()))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../_images/a4cbf26abf11b0254ab555d4d9c5f8a16ae448ed89ff484c2783424c3a185748.png" src="../_images/a4cbf26abf11b0254ab555d4d9c5f8a16ae448ed89ff484c2783424c3a185748.png" />
+</div>
+</div>
+</section>
+<section id="acquire-or-synthesize-the-capture">
+<h2>Acquire or synthesize the capture<a class="headerlink" href="#acquire-or-synthesize-the-capture" title="Link to this heading"></a></h2>
+<p>Simulation seeds NumPy before calling <code class="docutils literal notranslate"><span class="pre">tick.ffh.synthesize_hop_signal</span></code>, writes a compressed complex capture, writes explicit simulation provenance, and then reloads both artifacts. Hardware mode delegates target interaction to <code class="docutils literal notranslate"><span class="pre">examples/ad9081_ffh_hop_demo.py</span></code>, passing <code class="docutils literal notranslate"><span class="pre">--capture-out</span></code> and <code class="docutils literal notranslate"><span class="pre">--results-out</span></code>. The retained <code class="docutils literal notranslate"><span class="pre">hardware-demo.log</span></code> contains only the subprocess return code; raw external diagnostics are not published.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"simulate"</span><span class="p">:</span>
+    <span class="n">deterministic_seed</span> <span class="o">=</span> <span class="mi">9081</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">deterministic_seed</span><span class="p">)</span>
+    <span class="n">fs_hz</span> <span class="o">=</span> <span class="mi">10_000_000</span>
+    <span class="n">hop_plan</span> <span class="o">=</span> <span class="p">[(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mf">3.0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="p">(</span><span class="mf">7.0</span><span class="p">,</span> <span class="mi">4</span><span class="p">)]</span>
+    <span class="n">tones_by_profile</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ffh</span><span class="o">.</span><span class="n">PROFILE_TONES_HZ</span><span class="p">)</span>
+    <span class="n">samples</span> <span class="o">=</span> <span class="n">ffh</span><span class="o">.</span><span class="n">synthesize_hop_signal</span><span class="p">(</span><span class="n">fs_hz</span><span class="p">,</span> <span class="mf">0.009</span><span class="p">,</span> <span class="n">hop_plan</span><span class="p">,</span> <span class="n">tones_by_profile</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">capture_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">savez_compressed</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">samples</span><span class="o">=</span><span class="n">samples</span><span class="p">,</span> <span class="n">sample_rate_hz</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">(</span><span class="n">fs_hz</span><span class="p">))</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"schema"</span><span class="p">:</span> <span class="s2">"tick.ad9081_ffh_notebook.results"</span><span class="p">,</span>
+        <span class="s2">"version"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"hardware_mode"</span><span class="p">:</span> <span class="s2">"simulate"</span><span class="p">,</span>
+        <span class="s2">"provenance"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"SIMULATION"</span><span class="p">,</span> <span class="s2">"deterministic_seed"</span><span class="p">:</span> <span class="n">deterministic_seed</span><span class="p">},</span>
+        <span class="s2">"hop_plan"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"offset_ms"</span><span class="p">:</span> <span class="n">offset</span><span class="p">,</span> <span class="s2">"profile"</span><span class="p">:</span> <span class="n">profile</span><span class="p">,</span> <span class="s2">"expected_tone_hz"</span><span class="p">:</span> <span class="n">tones_by_profile</span><span class="p">[</span><span class="n">profile</span><span class="p">]}</span>
+            <span class="k">for</span> <span class="n">offset</span><span class="p">,</span> <span class="n">profile</span> <span class="ow">in</span> <span class="n">hop_plan</span>
+        <span class="p">],</span>
+        <span class="s2">"tones"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"expected_hz"</span><span class="p">:</span> <span class="p">[</span><span class="n">tones_by_profile</span><span class="p">[</span><span class="n">p</span><span class="p">]</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">hop_plan</span><span class="p">],</span> <span class="s2">"measured"</span><span class="p">:</span> <span class="p">[]},</span>
+        <span class="s2">"passed"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">results_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SIMULATION capture generated deterministically with seed </span><span class="si">{</span><span class="n">deterministic_seed</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"examples"</span> <span class="o">/</span> <span class="s2">"ad9081_ffh_hop_demo.py"</span><span class="p">),</span>
+        <span class="s2">"--capture-out"</span><span class="p">,</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">capture_path</span><span class="p">),</span>
+        <span class="s2">"--results-out"</span><span class="p">,</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">results_path</span><span class="p">),</span>
+        <span class="s2">"--waterfall-out"</span><span class="p">,</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"ad9081-ffh-demo-waterfall.png"</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">completed</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+        <span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">repo_root</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span> <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">STDOUT</span>
+    <span class="p">)</span>
+    <span class="n">diagnostic_log</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"hardware-demo.log"</span>
+    <span class="n">diagnostic_log</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"hardware demo return_code=</span><span class="si">{</span><span class="n">completed</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"HARDWARE demo stage: return_code=</span><span class="si">{</span><span class="n">completed</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">; diagnostics=hardware-demo.log"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">completed</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"hardware demo failed; inspect the retained diagnostic log"</span>
+
+<span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">capture_path</span><span class="p">,</span> <span class="n">allow_pickle</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">as</span> <span class="n">capture</span><span class="p">:</span>
+    <span class="n">samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">capture</span><span class="p">[</span><span class="s2">"samples"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">)</span>
+    <span class="n">fs_hz</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">capture</span><span class="p">[</span><span class="s2">"sample_rate_hz"</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+<span class="n">results</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">results_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> artifacts loaded: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span><span class="si">}</span><span class="s2"> complex samples at </span><span class="si">{</span><span class="n">fs_hz</span><span class="si">}</span><span class="s2"> Hz"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>HARDWARE demo stage: return_code=0; diagnostics=hardware-demo.log
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>HARDWARE artifacts loaded: 8000000 complex samples at 250000000 Hz
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="in-band-stft-waterfall-and-tone-verification">
+<h2>In-band STFT waterfall and tone verification<a class="headerlink" href="#in-band-stft-waterfall-and-tone-verification" title="Link to this heading"></a></h2>
+<p>The analysis below computes the STFT with <code class="docutils literal notranslate"><span class="pre">tick.ffh.compute_waterfall</span></code>, limits the display to the expected in-band region, independently detects ordered tone segments, compares expected with measured frequencies, and writes the final JSON verdict. A simulation pass means the notebook pipeline works. A hardware pass proves that the four selected profiles produced four ordered captured dwell tones; it does not measure the RF transition time relative to the scheduled GPIO edge.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fft_size</span> <span class="o">=</span> <span class="mi">1024</span> <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"simulate"</span> <span class="k">else</span> <span class="n">ffh</span><span class="o">.</span><span class="n">DEFAULT_FFT</span>
+<span class="n">rows_db</span><span class="p">,</span> <span class="n">frequencies_hz</span><span class="p">,</span> <span class="n">times_s</span> <span class="o">=</span> <span class="n">ffh</span><span class="o">.</span><span class="n">compute_waterfall</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">fs_hz</span><span class="p">,</span> <span class="n">fft_size</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">)</span>
+<span class="n">expected_hz</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">results</span><span class="p">[</span><span class="s2">"tones"</span><span class="p">][</span><span class="s2">"expected_hz"</span><span class="p">]]</span>
+<span class="n">measured_records</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tones"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"measured"</span><span class="p">,</span> <span class="p">[])</span>
+<span class="n">first_measured</span> <span class="o">=</span> <span class="n">measured_records</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"frequency_hz"</span><span class="p">)</span> <span class="k">if</span> <span class="n">measured_records</span> <span class="k">else</span> <span class="kc">None</span>
+<span class="n">orientation</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span> <span class="k">if</span> <span class="n">first_measured</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">first_measured</span> <span class="o">*</span> <span class="n">expected_hz</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
+<span class="n">display_expected_hz</span> <span class="o">=</span> <span class="p">[</span><span class="n">orientation</span> <span class="o">*</span> <span class="n">value</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">expected_hz</span><span class="p">]</span>
+<span class="n">band_limit_hz</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">fs_hz</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">expected_hz</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1_000_000</span><span class="p">)</span>
+<span class="n">in_band_bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">frequencies_hz</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">band_limit_hz</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axis</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mf">5.5</span><span class="p">))</span>
+<span class="n">extent</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">frequencies_hz</span><span class="p">[</span><span class="n">in_band_bins</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="mf">1e6</span><span class="p">,</span>
+    <span class="n">frequencies_hz</span><span class="p">[</span><span class="n">in_band_bins</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="mf">1e6</span><span class="p">,</span>
+    <span class="n">times_s</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1e3</span><span class="p">,</span>
+    <span class="n">times_s</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1e3</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">axis</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span>
+    <span class="n">rows_db</span><span class="p">[:,</span> <span class="n">in_band_bins</span><span class="p">],</span> <span class="n">aspect</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">extent</span><span class="o">=</span><span class="n">extent</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s2">"viridis"</span><span class="p">,</span> <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span>
+<span class="p">)</span>
+<span class="k">for</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">display_expected_hz</span><span class="p">:</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">expected</span> <span class="o">/</span> <span class="mf">1e6</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.65</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"magnitude (dB, arb.)"</span><span class="p">)</span>
+<span class="n">axis</span><span class="o">.</span><span class="n">set</span><span class="p">(</span>
+    <span class="n">xlabel</span><span class="o">=</span><span class="s2">"baseband frequency (MHz)"</span><span class="p">,</span>
+    <span class="n">ylabel</span><span class="o">=</span><span class="s2">"capture time (ms)"</span><span class="p">,</span>
+    <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> — four ordered captured NCO dwells"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">waterfall_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">waterfall_path</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">Image</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">waterfall_path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
+
+<span class="n">segments</span> <span class="o">=</span> <span class="n">ffh</span><span class="o">.</span><span class="n">detect_tone_segments</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">fs_hz</span><span class="p">,</span> <span class="n">fft_size</span><span class="o">=</span><span class="n">fft_size</span><span class="p">,</span> <span class="n">min_dwell_s</span><span class="o">=</span><span class="mf">0.0008</span><span class="p">)</span>
+<span class="n">verdict</span> <span class="o">=</span> <span class="n">ffh</span><span class="o">.</span><span class="n">verify_tone_sequence</span><span class="p">(</span><span class="n">segments</span><span class="p">,</span> <span class="n">expected_hz</span><span class="p">,</span> <span class="n">tol_hz</span><span class="o">=</span><span class="mi">500_000</span><span class="p">)</span>
+<span class="n">measured_hz</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">matched_hz</span><span class="p">)</span>
+<span class="n">source_passed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"passed"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span> <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"hardware"</span> <span class="k">else</span> <span class="kc">True</span>
+<span class="n">overall_passed</span> <span class="o">=</span> <span class="n">source_passed</span> <span class="ow">and</span> <span class="n">verdict</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">measured_hz</span><span class="p">)</span> <span class="o">==</span> <span class="mi">4</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">expected_hz</span><span class="p">)</span> <span class="o">==</span> <span class="mi">4</span>
+<span class="n">hop_rows</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">expected_hz</span><span class="p">):</span>
+    <span class="n">measured</span> <span class="o">=</span> <span class="n">measured_hz</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="k">if</span> <span class="n">index</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">measured_hz</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">in_band</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">fs_hz</span> <span class="o">/</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">measured</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">measured</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">fs_hz</span> <span class="o">/</span> <span class="mi">2</span>
+    <span class="n">passed</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">in_band</span> <span class="ow">and</span> <span class="nb">min</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">measured</span> <span class="o">-</span> <span class="n">expected</span><span class="p">),</span> <span class="nb">abs</span><span class="p">(</span><span class="n">measured</span> <span class="o">+</span> <span class="n">expected</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="mi">500_000</span>
+        <span class="k">if</span> <span class="n">measured</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="n">hop_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"profile"</span><span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="s2">"expected_tone_hz"</span><span class="p">:</span> <span class="n">expected</span><span class="p">,</span>
+            <span class="s2">"measured_tone_hz"</span><span class="p">:</span> <span class="n">measured</span><span class="p">,</span>
+            <span class="s2">"in_band"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">in_band</span><span class="p">),</span>
+            <span class="s2">"passed"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">passed</span><span class="p">),</span>
+        <span class="p">}</span>
+    <span class="p">)</span>
+    <span class="n">measured_text</span> <span class="o">=</span> <span class="s2">"missing"</span> <span class="k">if</span> <span class="n">measured</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">measured</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e6</span><span class="si">:</span><span class="s2">+.3f</span><span class="si">}</span><span class="s2"> MHz"</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> tone </span><span class="si">{</span><span class="n">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">: expected </span><span class="si">{</span><span class="n">expected</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e6</span><span class="si">:</span><span class="s2">+.3f</span><span class="si">}</span><span class="s2"> MHz, measured </span><span class="si">{</span><span class="n">measured_text</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="s1">'PASS'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">passed</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'FAIL'</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"hardware_mode"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mode</span>
+<span class="n">results</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"provenance"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">mode_label</span><span class="p">})</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"provenance"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mode_label</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"hop_plan"</span><span class="p">]</span> <span class="o">=</span> <span class="n">hop_rows</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"tones"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"expected_hz"</span><span class="p">:</span> <span class="n">expected_hz</span><span class="p">,</span>
+    <span class="s2">"measured"</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"profile"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"profile"</span><span class="p">],</span> <span class="s2">"frequency_hz"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"measured_tone_hz"</span><span class="p">]}</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">hop_rows</span>
+    <span class="p">],</span>
+<span class="p">}</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"analysis"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"fft_size"</span><span class="p">:</span> <span class="n">fft_size</span><span class="p">,</span>
+    <span class="s2">"stft_rows"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">rows_db</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+    <span class="s2">"tone_sequence_detail"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">detail</span><span class="p">,</span>
+    <span class="s2">"waterfall"</span><span class="p">:</span> <span class="n">waterfall_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="n">results</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">overall_passed</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">hop_rows</span><span class="p">))</span>
+<span class="n">results_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> provenance/status: </span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'provenance'</span><span class="p">][</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">; overall=</span><span class="si">{</span><span class="s1">'PASS'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">results</span><span class="p">[</span><span class="s1">'passed'</span><span class="p">]</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'FAIL'</span><span class="si">}</span><span class="s2">"</span>
+<span class="p">)</span>
+<span class="k">assert</span> <span class="n">results</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> verification failed: </span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span>
+<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">hop_rows</span><span class="p">)</span> <span class="o">==</span> <span class="mi">4</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"in_band"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="s2">"passed"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">hop_rows</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mode_label</span><span class="si">}</span><span class="s2"> PASS: 4/4 in-band hop tones"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../_images/1b970ff731cff030e5f2a2242dd22d5d9c576b0aa49dfa7e65b0f40310e8bca5.png" src="../_images/1b970ff731cff030e5f2a2242dd22d5d9c576b0aa49dfa7e65b0f40310e8bca5.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>HARDWARE tone 1: expected +42.998 MHz, measured -42.969 MHz, PASS
+HARDWARE tone 2: expected +36.998 MHz, measured -36.987 MHz, PASS
+HARDWARE tone 3: expected +45.998 MHz, measured -46.021 MHz, PASS
+HARDWARE tone 4: expected +33.998 MHz, measured -33.997 MHz, PASS
+HARDWARE provenance/status: HARDWARE; overall=PASS
+HARDWARE PASS: 4/4 in-band hop tones
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="../example-recorded-spi-sequence.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Recording an Existing Driver’s SPI Sequence</a>
+    <a href="../nco-hop-poc.html" title="Next document (Alt+Shift+RightArrow)" class="next">AD9081 NCO Hopping via Timed GPIO (PoC)</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,778 @@
+# AD9081 NCO Hopping via Timed GPIO (PoC)
+
+This proof-of-concept demonstrates how to use the Tick scheduler's
+hard-timed `GPIO_WRITE` command to switch the AD9081's NCO profile-select
+inputs at precise device-tick timestamps. On the validated bench, applying
+the selected NCO value still requires a later software-mediated DDSM
+`FTW_LOAD_REQ`; the current evidence therefore proves deterministic profile
+selection and four ordered RF dwells, not a jitter-free RF transition at the
+scheduled GPIO tick.
+
+The PoC is **deliberately split** between hard-timed and software-timed
+control surfaces:
+
+* The AD9081 NCO **profile registers** (frequency, phase, amplitude) are
+  pre-programmed via the existing AD9081 IIO driver — software-mediated,
+  no timing guarantee. This is regular libiio attribute writes.
+* The AD9081 NCO **profile-select bits** are driven from the FPGA fabric
+  (`axi_timed_command_scheduler/gpio_out`) — hard-timed, single-cycle
+  precision. A burst of `GPIO_WRITE` commands queued in the Tick scheduler
+  flips those bits at scheduled timestamps.
+
+The example script lives at
+[`examples/ad9081_nco_hop_poc.py`](https://github.com/tfcollins/tick/blob/main/examples/ad9081_nco_hop_poc.py).
+
+## Architecture
+
+```{eval-rst}
+.. raw:: html
+   :file: _static/images/nco-hop-architecture.svg
+```
+
+## Why hard-timed GPIO?
+
+A software-mediated profile-selection change is subject to scheduler jitter,
+the libiio client/server round-trip, and AXI-Lite write latency. Tick removes
+that variability from the GPIO selection edge. The validated AD9081 path does
+not yet remove software from the subsequent NCO transfer: `FTW_LOAD_REQ` is
+issued later over IIO, as documented in the working recipe below.
+
+The Tick GPIO path moves the timing decision into the FPGA:
+
+1. **At submit time** (any moment before the hop) — software queues a
+   `GPIO_WRITE` descriptor with `timestamp_ticks = T_hop`.
+2. **At T_hop** — RTL atomically drives the addressed GPIO bits to the
+   queued value on the rising edge of `s_axi_aclk`. No software involved.
+3. **After T_hop** — the scheduler publishes a completion record (if
+   `REPORT_COMPLETION` is set) so the host can confirm the exact tick the
+   hop landed on.
+
+The same mechanism works for any GPIO-driven AD9081 input (profile select,
+amplitude select, attenuator strobe, FDDC/CDDC bypass, etc.) and for the
+other Tick command families (`MARKER_PULSE`, `STREAM_GATE`, `TDD_SYNC`).
+
+## End-to-end sequence
+
+```{mermaid}
+sequenceDiagram
+    autonumber
+    actor App as application
+    participant Adi as AD9081 driver
+    participant Tk as Tick driver
+    participant TIP as Tick IP (gpio_out)
+    participant Ad as AD9081 core
+
+    App->>Adi: write nco_profile_0_frequency = f0
+    App->>Adi: write nco_profile_1_frequency = f1
+    App->>Adi: write nco_profile_2_frequency = f2
+    App->>Adi: write nco_profile_3_frequency = f3
+    App->>Adi: set NCO-select source = GPIO (board attr)
+    Note over Adi,Ad: profiles loaded, NCO ready to switch on gpio_out[3:0]
+
+    App->>Tk: read current_time_ticks (t0)
+    loop for each hop in plan
+        App->>Tk: command_descriptor: GPIO_WRITE @ t0 + Δ_i,<br/>mask=0xf, value=profile_i
+    end
+    Note over Tk,TIP: 4 descriptors queued in FIFO
+
+    loop at each scheduled tick
+        TIP->>TIP: q_timestamp[0] == current_time_ticks ?
+        TIP->>Ad: gpio_out[3:0] <= profile_i
+        Ad->>Ad: observe selected profile i on GPIO
+        TIP->>Tk: completion_words[*] = {seq, EXECUTED, t_exec}
+    end
+
+    loop before each stitched RX dwell
+        App->>Adi: pulse DDSM FTW_LOAD_REQ (software-mediated)
+        Adi->>Ad: transfer selected profile into NCO
+    end
+
+    loop for each completion
+        App->>Tk: read completion_status / completion_executed_timestamp_ticks
+        App->>Tk: write completion_ack = 1
+    end
+```
+
+## Hardware wiring
+
+The AD9081/ZCU102 reference design does **not** route the AD9081 profile-
+select GPIO inputs externally. The integration TCL carves the FFH hop bus
+out of the scheduler's `gpio_out` with two `xlslice`s — a 5-bit
+`tick_nco_select` (the hop index word) and a 1-bit `tick_hop_strobe` —
+and `scripts/prepare_adi_hdl.py` patches `system_top.v` to drive
+both the PS EMIO readback and the FMC-facing IOBUF pins from them. The
+AD9081-FMCA-EBZ routes FMC `gpio[n]` straight to chip GPIO*n* (identity
+mapping, confirmed by ADI's ZCU102 FFH devicetree
+`zynqmp-zcu102-rev10-ad9081-m8-l4-ffh.dts` and the HDL XDCs), and
+UG-1578 Table 118 fixes the chip-side hop word to GPIO0..4 with the
+strobe on GPIO5. The bit map (authoritative copy in `src/tick/ffh.py`):
+
+| `gpio_out` bit | signal | chip GPIO | FMC `gpio[k]` | FMC pin |
+|---|---|---|---|---|
+| 0 | hop index bit 0 (ffh2) | GPIO0 | 0 | FMC0_LA15_P |
+| 1 | hop index bit 1 (ffh3) | GPIO1 | 1 | FMC0_LA15_N |
+| 2 | hop index bit 2 (ffh4) | GPIO2 | 2 | FMC0_LA19_P |
+| 3 | hop index bit 3 (ffh5) | GPIO3 | 3 | FMC0_LA19_N |
+| 4 | hop index bit 4 (ffh6) | GPIO4 | 4 | FMC0_LA13_P |
+| 5 | hop strobe | GPIO5 | 5 | FMC0_LA13_N |
+
+FMC `gpio[10:6]` (chip GPIO6..GPIO10, which carry RX crossbar features
+rather than TX FFH under the chip's GPIO mux) stay on PS control. The
+chip's ffh0/ffh1 lines live on the SYNC1_OUTB± pins, which the FMC bus
+cannot reach — the pin-driven hop word is the 5-bit ffh2..ffh6 field.
+
+```text
+# In hdl/projects/.../tick_ad9081_zcu102.tcl:
+create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 tick_nco_select_slice
+set_property -dict [list \
+    CONFIG.DIN_WIDTH {32} CONFIG.DIN_FROM {4} CONFIG.DIN_TO {0} \
+    CONFIG.DOUT_WIDTH {5}] [get_bd_cells tick_nco_select_slice]
+create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 tick_hop_strobe_slice
+set_property -dict [list \
+    CONFIG.DIN_WIDTH {32} CONFIG.DIN_FROM {5} CONFIG.DIN_TO {5} \
+    CONFIG.DOUT_WIDTH {1}] [get_bd_cells tick_hop_strobe_slice]
+```
+
+```verilog
+// system_top.v patch applied by prepare_adi_hdl.py:
+wire [4:0] tick_nco_select_w;
+wire tick_hop_strobe_w;
+assign gpio_i[94:70] = gpio_o[94:70];          // split original loopback
+assign gpio_i[69:64] = {tick_hop_strobe_w, tick_nco_select_w};
+
+system_wrapper i_system_wrapper (
+    .tick_nco_select (tick_nco_select_w),
+    .tick_hop_strobe (tick_hop_strobe_w),
+    .gpio_i (gpio_i),
+    ...
+```
+
+This routes the timed GPIO bits onto two observable destinations:
+
+1. **EMIO loopback for software readback** (`gpio_i[69:64] :=
+   {strobe, index[4:0]}`): Linux can read the live hop bus via the
+   `zynqmp_gpio` chip without any external wiring.
+2. **Physical FMC pins for AD9081 chip GPIO**: the 12-bit IOBUF that
+   bridges `gpio_o[43:32]` to the FMC daughter-card pins is re-driven so
+   `dio[5:0]` come from the Tick slices with tristate forced low
+   (`.dio_i({gpio_o[43:38], tick_hop_strobe_w, tick_nco_select_w})`),
+   so the bits actually reach chip GPIO0..5.
+
+The Linux gpio number for each EMIO bit depends on the `zynqmp_gpio`
+chip's base on the running kernel — `cat /sys/class/gpio/gpiochip*/base`
+to find it. On the Kuiper `2023_R2_P1` image validated against `mini2`,
+the chip is at base=334 with MIO occupying offsets 0..77 and EMIO
+occupying 78..173, so:
+
+```text
+chip_base + MIO_count + EMIO_N
+EMIO[64..69]  ->  334 + 78 + 64..69  =  gpio476..gpio481  (direct slice readback:
+                                                          index[4:0] then strobe)
+EMIO[32..37]  ->  334 + 78 + 32..37  =  gpio444..gpio449  (IOBUF input-side readback
+                                                          of the driven FMC pins)
+```
+
+Reading the IOBUF input-side lines is a *physical-pin* check: the
+IOBUF's `O` side echoes whatever voltage is on the FMC pad, so a match
+against the last scheduled profile proves the pin is actually being
+driven (not just floating in tristate).
+
+### Verifying the slice carried the timed bits
+
+After running the PoC, read back the EMIO GPIO from the target to
+confirm the last scheduled profile actually landed on a real signal:
+
+```bash
+ssh root@<target> '
+  for g in 476 477 478 479; do
+    [ -d /sys/class/gpio/gpio$g ] || echo $g > /sys/class/gpio/export
+    printf "gpio%d=%s\n" $g $(cat /sys/class/gpio/gpio$g/value)
+  done'
+```
+
+Or, equivalently, run the PoC with the GPIO readback enabled (set
+`TICK_TARGET_PASSWORD` if the target needs password SSH):
+
+```bash
+TICK_IIO_URI=ip:<target> \
+TICK_NCO_GPIOS=142,143,144,145 \
+TICK_AD9081_SSH=root@<target> \
+TICK_TARGET_PASSWORD=<password> \
+  python3 examples/ad9081_nco_hop_poc.py
+```
+
+(`TICK_NCO_SSH` is accepted as a deprecated alias for `TICK_AD9081_SSH`.)
+
+The script's tail prints something like:
+
+```text
+verifying hop landed on PS GPIO via root@<target>: lines=142,143,144,145
+  PS gpio readback: bits=[1, 1, 0, 0] (value=0x3)
+  last scheduled profile: 0x3
+  match: True
+```
+
+A `True` on `match` means the timed GPIO write at the requested device
+tick actually flipped bits on a Linux-visible signal — proof that the
+Tick→xlslice→`gpio_i` path is alive end-to-end.
+
+To also confirm the **physical FMC pins** are being driven (not just
+the EMIO loopback), read the IOBUF input-side after the same hop run:
+
+```bash
+ssh root@<target> '
+  for g in 444 445 446 447 448 449; do
+    [ -d /sys/class/gpio/gpio$g ] || echo $g > /sys/class/gpio/export
+    printf "gpio%d=%s\n" $g $(cat /sys/class/gpio/gpio$g/value)
+  done'
+# gpio444=1  (FMC0_LA15_P, AD9081 GPIO0 = index bit 0)
+# gpio445=1  (FMC0_LA15_N, AD9081 GPIO1 = index bit 1)
+# gpio446=0  (FMC0_LA19_P, AD9081 GPIO2 = index bit 2)
+# gpio447=0  (FMC0_LA19_N, AD9081 GPIO3 = index bit 3)
+# gpio448=0  (FMC0_LA13_P, AD9081 GPIO4 = index bit 4)
+# gpio449=0  (FMC0_LA13_N, AD9081 GPIO5 = hop strobe, idles low between hops)
+```
+
+## Configuring the AD9081 chip for GPIO-driven FFH
+
+The bits now reach the AD9081 chip's GPIO inputs. The
+`examples/configure_ad9081_ffh_gpio.py` script puts the chip into
+GPIO-driven Fast Frequency Hopping (FFH) mode using the same register
+sequence as the ADI driver's
+`adi_ad9081_dac_duc_main_nco_hopf_gpio_as_hop_en_set(1)` call. It
+writes to the AD9081 chip's SPI bus via the `axi-ad9081-rx-hpc`
+debugfs `direct_reg_access` interface (that path routes SPI register
+accesses to the chip, while the `axi-ad9081-tx-hpc` debugfs interface
+accesses PL-side AXI registers).
+
+```bash
+TICK_AD9081_SSH=root@<target> \
+TICK_TARGET_PASSWORD=<password> \
+  python3 examples/configure_ad9081_ffh_gpio.py
+```
+
+The script:
+
+* Pages all 4 DAC main-NCO instances (`REG_PAGEINDX_DAC = 0x0F`).
+* Writes four FFH profile FTW values
+  (`REG_DDSM_HOPF_FTW1_BASE = 0x806`, 32 bits each at +0/+4/+8/+12
+  bytes). The four values default to `0x10000000`, `0x20000000`,
+  `0x30000000`, `0x40000000` so a paged register readback shows a
+  clearly distinct value per profile.
+* Sets `REG_DDSM_HOPF_CTRL0 = 0x40` → `HOPF_MODE = 1` (phase-continuous
+  hopping).
+* Configures `REG_GPIO_CFG{0..3}` with the ADI reference mux values:
+  chip GPIO0..4 = the 5-bit hop word (ffh2..ffh6), GPIO5 = strobe
+  (ffh0/ffh1 land on the FMC-unreachable SYNC1_OUTB± pins).
+* Sets `REG_DDSM_HOPF_CTRL1 = 0x01` → `GPIO_HOP_EN = 1` so the chip
+  samples its GPIO pins for the FFH index.
+
+After this, every Tick `GPIO_WRITE` that lands on the FMC pins is
+interpreted by the AD9081 chip as a new FFH index. With the PoC
+running:
+
+```text
+HOPF profile readback (DAC0 page) after configure:
+  0x806..0x809 = 00 00 00 10   /* profile 1 FTW = 0x10000000 */
+  0x80a..0x80d = 00 00 00 20   /* profile 2 FTW = 0x20000000 */
+  0x80e..0x811 = 00 00 00 30   /* profile 3 FTW = 0x30000000 */
+  0x812..0x815 = 00 00 00 40   /* profile 4 FTW = 0x40000000 */
+
+Tick hop sequence (real hardware):
+  hop 0xa000 profile=0 status=EXECUTED skew=+0 ticks
+  hop 0xa001 profile=1 status=EXECUTED skew=+0 ticks
+  hop 0xa002 profile=2 status=EXECUTED skew=+0 ticks
+  hop 0xa003 profile=3 status=EXECUTED skew=+0 ticks
+  PL readback (gpio476..479): 0x3 -- match
+```
+
+To revert the chip to non-GPIO profile select, run
+`configure_ad9081_ffh_gpio.py --disable`.
+
+### The timed hop strobe
+
+With chip GPIO5 muxed as `DAC_NCO_FFH_STROBE` and the pin bus under Tick
+control, a hop is **three timed `GPIO_WRITE` commands** built by
+`tick.ffh.build_hop_descriptors`:
+
+1. at `T_hop − setup` (default 250 ticks ≈ 1 µs): `mask=0x1F`,
+   `value=<hop index>` — the index word settles on chip GPIO0..4;
+2. at `T_hop`: `mask=0x20`, `value=0x20` — the strobe **rises** on chip
+   GPIO5 after the index has settled. UG-1578 describes this edge as the
+   latch/load trigger, but the validated silicon does not transfer the NCO
+   value on this edge; the later software `FTW_LOAD_REQ` does;
+3. at `T_hop + pulse` (default 250 ticks): `mask=0x20`, `value=0` —
+   return-to-zero so the next hop gets a fresh rising edge.
+
+The rising-edge descriptor carries the hop's `sequence_id` (its completion is
+the timing truth for the GPIO selection command, not for the RF transition);
+the index and release writes report
+under `sequence_id + 0x0100_0000` / `+ 0x0200_0000`. One 16-deep queue
+therefore holds up to 5 strobe-mode hops per burst (3 descriptors each).
+UG-1578 publishes no index→strobe setup/hold spec. The ~1 µs default is a
+conservative choice, not a measured minimum.
+
+`examples/ad9081_nco_hop_poc.py --no-strobe` falls back to single-write
+hops — the ADI reference FFH devicetree holds the strobe permanently
+high (transparent latch), in which case index changes alone hop; that
+mode also works against bitstreams predating the `tick_hop_strobe` pin.
+
+## The working recipe: pin-selected hops via DDSM FTW load events
+
+The 2026-07-17 debug session closed the loop. Working end-to-end recipe
+(all encoded in `tick.ffh` and exercised by the hardware suite):
+
+1. `configure_ffh` (GPIO mux + GPIO_HOP_EN; HOPF_MODE stays 0b00 =
+   phase-continuous — note UG-1578 says 0b01 is phase-DIScontinuous,
+   the original PoC comment had it backwards);
+2. `align_rf_path` (RX NCO onto the TX carrier; hop bank in real Hz —
+   the ADI driver's `main_nco_ffh_index` is 0-based over chip slots
+   1..31, so driver index `profile-1` programs chip slot `profile`);
+3. `arm_pin_hop` (`0x044B=0` SYNCOUT-buffer off +
+   `HOPF_GPIO_SEL_NONGLITCH_EN` per DAC page);
+4. Tick drives the timed pin words; each **DDSM `FTW_LOAD_REQ` pulse**
+   (`0x1CA`, via `pulse_ftw_load` over the network IIO context)
+   transfers the currently-selected pin word into the NCO. Bench:
+   six-for-six word walks land within 30 kHz of the programmed slots.
+
+Two caveats define the remaining ADI questions:
+
+* **The GPIO5 strobe does not generate load events** on this silicon —
+  neither edges, held-high index changes, nor any HOPF mode; only
+  SPI-side writes to the DDSM block (0x1CA / CTRL0) or SYSREF (not
+  available: the HMC7044's SYSREF outputs are gated post-sync,
+  `SYSREF_COUNT` stays 0). So the hop *selection* is hard-timed by
+  Tick's pins, while the *transfer* is quantized by the load pulses.
+  Ask ADI why the strobe (UG-1578: "≈100 ns strobe to transition")
+  doesn't trigger transfers with GPIO_HOP_EN + no-glitch set.
+* Per UG-1578, "page selection [is] performed by the SYNC+ and SYNC−
+  pins" (ffh0/ffh1 — FMC-unreachable); with them static, hops apply to
+  the DAC page they select.
+
+## Shared implementation: `tick.ffh`
+
+All FFH logic — the bit map, the chip register sequence, hop-plan
+construction, completion collection, EMIO readback, RX capture, and the
+FFT tone-sequence verification — lives in `src/tick/ffh.py`. The example
+scripts (`configure_ad9081_ffh_gpio.py`, `ad9081_nco_hop_poc.py`,
+`ad9081_nco_hop_waterfall.py`, `ad9081_ffh_hop_demo.py`) and the
+hardware test suite (`hardware_tests/test_ad9081_ffh_iio.py`) are all
+thin layers over it, and `tests/test_ffh_helpers.py` unit-tests the pure
+parts without hardware.
+
+## One-command end-to-end run
+
+### Run the publication notebook on hardware
+
+Pin-driven FFH is reliable only on the **first** GPIO-mode engagement after a
+**cold boot**. Do not run the normal hardware suite first: its
+`hardware_tests/test_ad9081_ffh_iio.py` module would consume that engagement.
+Use the dedicated labgrid-managed notebook-only path instead:
+
+```bash
+TICK_FFH_NOTEBOOK_ONLY=1 \
+TICK_MINI2_BOOT_RESIDENT=1 \
+TICK_BOOTBIN_PATH=/path/to/BOOT.BIN \
+TICK_DTB_PATH=/path/to/system.dtb \
+TICK_KERNEL_MODULE_PATH=/path/to/axi_timed_command_scheduler.ko \
+  scripts/run_mini2_hardware_tests.sh \
+    --adi-evidence-dir /path/to/adi-hdl-evidence \
+    --evidence-dir /path/to/notebook-evidence
+```
+
+The mini2 rig must have its AD9081 TX→RX SMA loopback fitted. The BOOT.BIN
+must contain the Tick bitstream, and `TICK_DTB_PATH` must be the matching DT
+with `adi,ffh-hopf-via-gpio-enable`; the runner cold-boots that pair, completes
+the normal deploy, IIO-visibility, RF, and DT preflights, then executes only
+the notebook. It intentionally skips both the full hardware pytest suite and
+`verify_tick_evidence.py hardware`, whose contract requires the full JUnit
+suite.
+
+The runner writes an executed notebook, result JSON, capture NPZ, and
+waterfall PNG below `<evidence-dir>/ffh-notebook/`, checks that every artifact
+is non-empty, and requires a `HARDWARE` result marked passed with four measured
+tones. A committed notebook whose visible provenance says `HARDWARE` is a
+recorded physical TX→RX run of four stitched dwells. It proves the selected
+profiles produced four ordered tones, not that RF changed at the exact Tick
+timestamp: software issues `FTW_LOAD_REQ` about 200 ms after each hard-timed
+GPIO selection and before capture. A notebook labeled `SIMULATION` is only the
+deterministic fallback for rendering and pipeline validation; it is not RF or
+hardware evidence. Sphinx publishes the committed outputs and never executes
+the notebook during a docs build.
+
+### Validated mini2 result
+
+The committed notebook output is a physical `HARDWARE` run from Tick commit
+`448ca1e` on `mini2`. All 12 timed GPIO descriptors completed, the final EMIO
+profile readback matched, and the four stitched RX dwells measured:
+
+| Profile | Expected magnitude | Measured baseband |
+|---:|---:|---:|
+| 1 | 42.998 MHz | −42.969 MHz |
+| 2 | 36.998 MHz | −36.987 MHz |
+| 3 | 45.998 MHz | −46.021 MHz |
+| 4 | 33.998 MHz | −33.997 MHz |
+
+The consistent negative sign is the observed conjugated RX orientation; tone
+order and magnitudes match within the 500 kHz gate.
+
+```{figure} _static/images/ad9081-ffh-waterfall-hardware.png
+:alt: Hardware RX waterfall showing four ordered AD9081 TX frequency-hop dwells
+:align: center
+
+Hardware-captured AD9081 TX→RX waterfall from the committed executed notebook.
+```
+
+`examples/run_ad9081_ffh_e2e.sh` chains the fully-deployed flow through
+the labgrid coordinator: ADI HDL evidence validation → board
+provisioning (bitstream + base image on place `mini2`) → kernel module
+deploy → the full 38-test hardware suite (including the FFH tests and
+the RF-capture tone-sequence check) → `examples/ad9081_ffh_hop_demo.py`
+(chip FFH config → timed hop plan → completions + EMIO + RF
+verification, waterfall PNG kept as evidence) → evidence verification,
+releasing the labgrid place on exit:
+
+```bash
+ADI_HDL_EVIDENCE_DIR=/path/to/adi-evidence \
+TICK_LG_BASE_IMAGE=/srv/lab-images/zcu102-tick.img \
+  examples/run_ad9081_ffh_e2e.sh <zcu102-host> root
+```
+
+Rig prerequisites (TX→RX SMA loopback, EMIO lines, host-side
+numpy/pylibiio) are documented in the
+[mini2 hardware runbook](mini2-hardware-runbook.md).
+
+## Visualizing the hop as an FFT waterfall
+
+`examples/ad9081_nco_hop_waterfall.py` captures (or synthesizes) a
+contiguous baseband buffer spanning the hop window and renders a
+short-time-FFT waterfall PNG. Time runs top-to-bottom; baseband
+frequency runs left-to-right; magnitude is shown as color intensity.
+For a contiguous capture, scheduled selection offsets can be annotated as
+horizontal dashed lines. Those annotations identify requested GPIO times; they
+must not be interpreted as proof of the RF transition time on the current
+software-mediated `FTW_LOAD_REQ` bench path.
+
+```{mermaid}
+flowchart TB
+    Tick["Tick gpio_out[3:0]"] --> FMC["FMC GPIO to AD9081 chip GPIO"]
+    FMC --> FFH["AD9081 FFH index"]
+    FFH --> NCO["AD9081 NCO FTW"]
+    NCO --> DAC["DAC output"]
+    DAC -. "cable / internal loopback" .-> ADC["AD9081 ADC"]
+    ADC --> Buf["pylibiio RX buffer"]
+    Buf --> STFT["short-time FFT"]
+    STFT --> PNG["waterfall PNG (time vs frequency vs magnitude)"]
+```
+
+Run modes:
+
+```bash
+# Simulate mode: synthesizes a phase-continuous 4-tone hop signal at the
+# same offsets and tones the PoC uses. No hardware needed.
+python3 examples/ad9081_nco_hop_waterfall.py --simulate \
+    --freq-zoom-mhz 5 \
+    --out /tmp/tick-nco-waterfall-sim.png
+
+# Hardware mode: captures from the AD9081 RX over libiio. Requires a TX-
+# to-RX loopback and that configure_ad9081_ffh_gpio.py has been run.
+TICK_IIO_URI=ip:<target> TICK_TARGET_PASSWORD=<password> \
+  python3 examples/ad9081_nco_hop_waterfall.py --hardware \
+    --freq-zoom-mhz 5 \
+    --out /tmp/tick-nco-waterfall.png
+```
+
+A captured run looks like this (simulate mode, 8 ms window, FFT=4096,
+75 % overlap, zoom to +/-5 MHz). Time runs top-to-bottom; the four
+bright vertical streaks are the NCO's instantaneous tone, each
+appearing at the scheduled hop tick (white dashed lines):
+
+```{image} _static/images/nco-hop-waterfall-sim.png
+:alt: Simulated AD9081 NCO hop waterfall — four hops at 500 us spacing
+:width: 90%
+:align: center
+:class: only-light
+```
+
+```{image} _static/images/nco-hop-waterfall-sim-dark.png
+:alt: Simulated AD9081 NCO hop waterfall — four hops at 500 us spacing (dark)
+:width: 90%
+:align: center
+:class: only-dark
+```
+
+Reading the picture top-to-bottom:
+
+* 0 - 3 ms: NCO is idle (no signal energy above the noise floor).
+* 3.0 ms: hop -> profile 0, tone snaps to **-3 MHz**.
+* 3.5 ms: hop -> profile 1, tone snaps to **-1 MHz**.
+* 4.0 ms: hop -> profile 2, tone snaps to **+1 MHz**.
+* 4.5 ms: hop -> profile 3, tone snaps to **+3 MHz** and stays there.
+
+This synthetic picture deliberately aligns transitions with annotations. It
+validates plotting and tone-order analysis only. Hardware scheduler completions
+verify when profile-select GPIO commands executed; stitched hardware dwells
+verify the four resulting frequencies after software FTW loads.
+
+The script also prints a STFT-row summary so the result is checkable
+without opening the image:
+
+```text
+STFT row summary (each row = one FFT window):
+  rows           = 957
+  row spacing    = 0.000008 s
+  freq bin width = 30000.0 Hz
+  scheduled hops:
+    t = 3.000 ms  ->  profile 0 (target -3.000 MHz)
+    t = 3.500 ms  ->  profile 1 (target -1.000 MHz)
+    t = 4.000 ms  ->  profile 2 (target +1.000 MHz)
+    t = 4.500 ms  ->  profile 3 (target +3.000 MHz)
+  measured row peaks (first / mid / last):
+    row    0  t =  0.000 ms  peak = -27.060 MHz   <- silence, picks a noise bin
+    row  478  t =  3.983 ms  peak =  -0.990 MHz   <- profile 1 active
+    row  956  t =  7.967 ms  peak =  +3.000 MHz   <- profile 3 active, last hop landed
+```
+
+Tune `--fft`, `--overlap`, and `--duration-ms` to balance time vs
+frequency resolution; the default 4096-point FFT with 75 % overlap at
+122.88 MHz gives ~30 kHz bin width and ~8 µs per waterfall row, which
+makes 500 µs spacing between hops show up as 60+ rows per dwell. Use
+`--simulate` to validate the plotting pipeline before bringing the
+loopback online.
+
+### Observability caveat
+
+Even with the waterfall, the chip-side path still needs an external
+loopback to be visible. Software can confirm everything except the
+actual converter output:
+
+* Tick scheduler completion records prove the timed `GPIO_WRITE`
+  fired at the requested device tick (`skew = +0`).
+* `gpio444..gpio447` (EMIO 32..35, the IOBUF input-side loopback) prove
+  the bits reached the physical FMC pads.
+* The AD9081 SPI readback proves the chip is configured for
+  GPIO-driven FFH and that the profile FTWs are loaded.
+
+What software alone *cannot* confirm without instrumentation is that
+the converter actually emits the programmed tones. The `mini2` rig
+closes that loop with a TX→RX SMA loopback: the
+`test_rf_capture_detects_ffh_tone_sequence` hardware test and the
+end-to-end demo verify the converter output by FFT on every labgrid
+evidence run. On a rig without the loopback, a spectrum analyzer on
+the DAC output provides the same proof.
+
+## State during a hop burst
+
+```{mermaid}
+stateDiagram-v2
+    [*] --> ProfilesProgrammed: app writes f0..f3
+    ProfilesProgrammed --> GpioSourceArmed: app sets NCO source = GPIO
+    GpioSourceArmed --> Queued: app submits N GPIO_WRITE descriptors
+    Queued --> Selected: current_time_ticks reaches q_timestamp[0]
+    Selected --> Selected: gpio_out updates profile selection
+    Selected --> Loaded: software pulses DDSM FTW_LOAD_REQ
+    Loaded --> Hopping: AD9081 emits selected f_i dwell
+    Hopping --> Reported: REPORT_COMPLETION + completion_ack
+    Reported --> [*]: all completions acked
+```
+
+## Verifying the hop on the bench
+
+Without instrumentation you can only verify the Tick scheduler executed
+the GPIO sequence at the right ticks. To verify the AD9081 actually hopped
+frequency you need one of:
+
+* a spectrum analyzer on the DAC output (visual confirmation of the hop
+  pattern at the expected tone frequencies),
+* a fast scope on the AD9081 output (zero-crossing rate change),
+* a loopback to an AD9081 RX channel + capture buffer; spectral analysis
+  of the captured samples reveals the hop pattern.
+
+The Tick side of the PoC is fully observable from software:
+
+```bash
+TICK_IIO_URI=ip:10.0.0.211 python3 examples/ad9081_nco_hop_poc.py
+```
+
+Sample output captured against the real ZCU102+AD9081 attached to
+labgrid place `mini2` (a historical capture from before the
+timebase-parameter fix — the "250.0 MHz" tick rate it reports was the
+lie described in the findings log; current builds report 100.0 MHz):
+
+```text
+scheduler tick rate: 250.0 MHz, queue depth: 16
+t0 (current_time_ticks) = 199664560765
+----------------------------------------------------------------
+   seq      +ms            tick   profile        mask       value
+  0xa000  3000.000    200414560765         0  0x0000000f  0x00000000
+  0xa001  3500.000    200539560765         1  0x0000000f  0x00000001
+  0xa002  4000.000    200664560765         2  0x0000000f  0x00000002
+  0xa003  4500.000    200789560765         3  0x0000000f  0x00000003
+----------------------------------------------------------------
+submitting hop sequence...
+sleeping 5.5s to let the hop sequence fire...
+reading completions...
+  hop 0xa000 profile=0 status=EXECUTED       executed=200414560765 skew=+0 ticks (+0.000 us)
+  hop 0xa001 profile=1 status=EXECUTED       executed=200539560765 skew=+0 ticks (+0.000 us)
+  hop 0xa002 profile=2 status=EXECUTED       executed=200664560765 skew=+0 ticks (+0.000 us)
+  hop 0xa003 profile=3 status=EXECUTED       executed=200789560765 skew=+0 ticks (+0.000 us)
+----------------------------------------------------------------
+done. counters:
+  late_count     = 0
+  overflow_count = 0
+  queue_level    = 0
+```
+
+Every `executed_timestamp_ticks` equals its requested timestamp exactly
+— **zero ticks of skew, zero microseconds** — demonstrating that the
+GPIO transitions happen on the FPGA cycle the scheduler queued them for.
+
+### Implementation notes from the on-bench run
+
+* **Hop spacing must absorb libiio submission latency.** Each
+  `command_descriptor` write is 12 sysfs writes inside the driver, and
+  libiio-over-TCP adds ~50 ms per attribute write from a remote host.
+  Four descriptors take ~2 s end-to-end to push, so the first hop's
+  `timestamp_ticks` must be at least that far in the future (or set
+  `LATE_EXECUTE_NOW`, which the example does as a safety net). The
+  example uses 3 s as a comfortable margin.
+* **Sleep until each hop is due, then ack it before the next one.**
+  Aggressive sub-100 ms polling of `completion_sequence_id` from the
+  host *while nothing is pending* contends with the FPGA→driver
+  writeback path on the AXI-Lite mutex and can mask completions, so
+  `run_hop_plan` sleeps on the device clock until a hop's tick and only
+  then polls for its completion. It must not wait for the whole plan to
+  fire first: the completion window holds every later reported hop until
+  the previous one is acked (see "The completion window backpressures
+  execution" below), so hops have to be spaced further apart than one
+  read-and-ack takes.
+* **Pre-run hardware reset.** The driver does not expose a
+  `flush_queue` / `reset_counters` attribute, and leftover state from
+  an aborted run stays queued for the next one (see the findings log).
+  `tick.ffh.flush_scheduler_queue` clears the slate with a direct
+  CONTROL-register write over SSH (`busybox devmem`), and the FFH
+  test/demo call it before every burst. Exposing a `control` attribute
+  in the driver is a worthwhile follow-up.
+
+## Extending the PoC
+
+* **Larger hop banks**: use more GPIO bits (currently `NCO_SELECT_MASK =
+  0x0000_000F` for 4 bits → 16 profiles). Up to 32 bits available from
+  `gpio_out`.
+* **Combined coarse + fine NCO hops**: split `gpio_out` into two slices,
+  one for the coarse NCO profile-select, one for the fine NCO. Schedule
+  both with the same timestamp — they execute on the same cycle because
+  Tick preserves submission-order for equal timestamps.
+* **PPS-aligned hops**: set `time_epoch_ticks` and `arm_time_next_pps`
+  before scheduling so the hop schedule is rooted in PPS rather than the
+  free-running counter.
+* **Stream gate sync**: use `STREAM_GATE` commands alongside the GPIO
+  hops to mute/unmute the TX path around each transition.
+
+## Caveats
+
+* This is an FPGA-local timing PoC. The AD9081 itself has a small,
+  deterministic latency from profile-select-change to DAC output —
+  characterize it once for your board and add as a bias to the scheduled
+  timestamps if your target jitter budget cares about it.
+* The AD9081 driver attribute that switches NCO-select source to GPIO is
+  driver-version-specific; consult the ``iio_attr -d axi-ad9081-tx-hpc``
+  dump on your target before running.
+* The hop sequence must fit in the scheduler queue (16 entries by
+  default). For longer sequences either grow `QUEUE_DEPTH` (RTL param) or
+  refill the queue from a host worker as completions free slots.
+
+## Findings log
+
+Hard-won discoveries from the 2026-07 mini2 bench sessions, in
+chronological order. Every fix already lives in the code and the
+sections above describe the post-fix world; this log preserves the
+evidence trail and the *why*.
+
+### Superseded: "the chip latches only one pin-driven hop per arming"
+
+The 2026-07-16/17 mini2 bench sessions took the pin path from
+"unproven" to "one hop from the pins verified end-to-end", with the
+remaining blocker precisely characterized:
+
+**Proven working:**
+
+* scheduler completions `EXECUTED` with zero tick skew; fabric EMIO
+  (`gpio476..481`) *and* physical pad readback (IOBUF input side,
+  `gpio444..449`) carry the driven bus;
+* the **chip sees the pins**: `REG_GPIO_STATUS0/1` (0x33/0x34) decode
+  our bus exactly as designed — bus[0..4] → `DAC_NCO_FFH2..FFH6_IN`,
+  bus[5] → `DAC_NCO_STROBE_IN` (the FMC identity wiring is confirmed
+  in-silicon; no schematic needed);
+* chip FFH via SPI select hops within ~30 kHz at ~91 dB SNR over the
+  rig loopback;
+* **one pin-driven hop works**: with the FFH bank programmed (see the
+  index note below), `no_glitch=1` (`HOPF_CTRL0[5]`, per-DAC paged) and
+  `main_ffh_gpio_mode_en=1`, the chip latches the pin word present at
+  arming time and the RX tone moves to the matching bank slot.
+
+**The blocker:** the latch fires exactly once per arming. Subsequent
+strobe rising edges (1 µs RZ pulses), strobe-held-high index changes
+(ADI's gpio-hog style), 5 ms strobe dwells (verified by capture across
+the hop window), `phase_incontinuous`/`phase_coherent` modes, and
+re-arming via `main_ffh_gpio_mode_en` toggles all fail to re-trigger
+it. `0x044B=0` (SYNCOUT buffer off: our bench reading; a forum user's FFH
+init in [EngineerZone thread 601847](https://ez.analog.com/rf/mixed-signal-front-ends-mxfe/f/q-a/601847/ad9082-fmca-ebz-gpio-ffh-affects-other-dac-ftw-selection)
+also writes it, "Without this paging is not working at all", a user report
+rather than an ADI answer) switches the
+hop machine from "ignore pins" to "act once"; `ffh0/ffh1` live on the
+FMC-unreachable SYNC1OUTB± pins and read stuck-high unless unmuxed.
+
+**Two contract fixes discovered on the bench (already applied):**
+
+* the ADI driver's `main_nco_ffh_index` is 0-based over chip bank
+  slots 1..31 (driver index N programs chip slot N+1), while the GPIO
+  word selects chip slots directly — `tick.ffh.align_rf_path` now
+  programs driver index `profile-1`;
+* hop index 0 selects the chip's unprogrammed FTW0 slot (tone
+  collapses to DC): plans use slots 1..4.
+
+`kernel/dts/zynqmp-zcu102-rev10-ad9081-m8-l4-vcxo122p88-tick-ffh.dts`
+adds `adi,ffh-hopf-via-gpio-enable` so the driver arms GPIO-FFH at
+probe (build inside an ADI Linux 2023_r2_p1 tree with
+`cpp -nostdinc -I include -I arch/arm64/boot/dts/xilinx ... | dtc -@`);
+it is deployed as `/boot/system.dtb` on the mini2 SD.
+
+This blocker was resolved the following day: the transfer trigger is
+the DDSM FTW load event, not the strobe — see "The working recipe"
+section earlier on this page. The RF-capture hardware test
+(`test_rf_capture_detects_ffh_tone_sequence`) has been green on every
+labgrid evidence run since; the only question still open with ADI is
+why the GPIO5 strobe itself never generates load events.
+
+### The timebase parameter lied: 250 MHz claimed, 100 MHz real
+
+`TIME_TICK_HZ` claimed 250 MHz while the scheduler runs on
+`sys_cpu_clk` = 100 MHz — and since the driver's `time_tick_hz`
+attribute just reports the parameter, every consumer's millisecond
+arithmetic was consistently wrong by 2.5x in wall time (measured
+99.988 MHz on the bench; a descriptor due at +1.5 s executed at
++3.76 s). The parameter now tells the truth (100 MHz) across the TCL,
+devicetree, bindings, and tests. A future RTL improvement could clock
+the counter from the 250 MHz device clock instead.
+
+### The completion window backpressures execution
+
+Fabric-readback instrumentation exposed an important
+`axi_timed_command_scheduler` semantic: with every descriptor carrying
+``REPORT_COMPLETION``, a command that comes due while an earlier
+completion is unacked **waits for the ack**. The one-entry completion
+window holds it, and it then runs and reports ``LATE_EXECUTED`` with its
+real dispatch tick. A hop's index, strobe and release writes are 250
+ticks apart, so no host ack can land between them: reporting all three
+leaves only the index write on schedule and the strobe milliseconds
+late. Timed bursts must report sparsely. `build_hop_descriptors(...,
+report="hop")` reports one completion per hop, on the strobe rising
+edge, and `report="last"` marks only the final descriptor as a
+burst-done marker; unreported writes are never held by the window.
+
+The same window applies between hops. A plan that reports one completion
+per hop still needs each completion acked before the next hop's tick, or
+that hop is held and reports ``LATE_EXECUTED``. `run_hop_plan` acks each
+hop as it fires; the RF demo runs `start_ack_pump` alongside the capture
+for the same reason.

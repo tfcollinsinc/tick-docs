@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="A device driver already knows its SPI framing: chip-select, the command/address prefix, byte order, and how one logical write may become multiple physical transfers. Tick’s recording API preserves that existing knowledge, then turns its successful wire writes into an ordered timed sequence." name="description" />
+
+    <title>Recording an Existing Driver’s SPI Sequence &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="AD9081/ZCU102 scheduled profile selection and TX frequency hopping" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html" />
+    <link rel="prev" title="Timed SPI Transaction" href="example-timed-spi-transaction.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">Recording an Existing Driver’s SPI Sequence</a><ul>
+<li><a class="reference internal" href="#what-can-be-captured">What can be captured</a><ul>
+<li><a class="reference internal" href="#register-level-driver-adapters">Register-level driver adapters</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#scheduling-a-captured-sequence">Scheduling a captured sequence</a></li>
+<li><a class="reference internal" href="#boundaries">Boundaries</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="recording-an-existing-drivers-spi-sequence">
+<h1>Recording an Existing Driver’s SPI Sequence<a class="headerlink" href="#recording-an-existing-drivers-spi-sequence" title="Link to this heading"></a></h1>
+<p>A device driver already knows its SPI framing: chip-select, the command/address
+prefix, byte order, and how one logical write may become multiple physical
+transfers. Tick’s recording API preserves that existing knowledge, then turns
+its successful wire writes into an ordered timed sequence.</p>
+<p>Run the hardware-free example from the repository root:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/record_spi_sequence.py
+</pre></div>
+</div>
+<p>It prints:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Recorded and replayed: transfers=2 launch_ticks=[1200, 1300] completion_seq=201 completion_tick=1300
+</pre></div>
+</div>
+<section id="what-can-be-captured">
+<h2>What can be captured<a class="headerlink" href="#what-can-be-captured" title="Link to this heading"></a></h2>
+<p>The preferred integration point is the driver’s <em>raw transfer boundary</em>, after
+it has packed a transaction and immediately before it sends it to the SPI
+controller. Wrap that callback with <code class="docutils literal notranslate"><span class="pre">SpiSequenceRecorder.wrap_transfer()</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">SpiSequenceRecorder</span><span class="p">,</span> <span class="n">SpiTransfer</span>
+
+<span class="n">recorder</span> <span class="o">=</span> <span class="n">SpiSequenceRecorder</span><span class="p">()</span>
+<span class="n">recorded_transfer</span> <span class="o">=</span> <span class="n">recorder</span><span class="o">.</span><span class="n">wrap_transfer</span><span class="p">(</span><span class="n">existing_driver</span><span class="o">.</span><span class="n">transfer</span><span class="p">)</span>
+<span class="n">existing_driver</span><span class="o">.</span><span class="n">initialize</span><span class="p">(</span><span class="n">recorded_transfer</span><span class="p">)</span>
+
+<span class="n">captured</span> <span class="o">=</span> <span class="n">recorder</span><span class="o">.</span><span class="n">sequence</span>
+</pre></div>
+</div>
+<p>The wrapper calls the existing driver first. It appends a <code class="docutils literal notranslate"><span class="pre">SpiTransfer</span></code> only if
+the driver call returns successfully; failed I/O is not accidentally replayed.
+A <code class="docutils literal notranslate"><span class="pre">SpiTransfer</span></code> contains exactly the information the current Tick SPI engine
+can replay: <code class="docutils literal notranslate"><span class="pre">chip_select</span></code>, <code class="docutils literal notranslate"><span class="pre">tx_word</span></code>, <code class="docutils literal notranslate"><span class="pre">bit_count</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">half_period_ticks</span></code>.</p>
+<section id="register-level-driver-adapters">
+<h3>Register-level driver adapters<a class="headerlink" href="#register-level-driver-adapters" title="Link to this heading"></a></h3>
+<p>Some APIs, including Linux IIO/debugfs register helpers, expose only
+<code class="docutils literal notranslate"><span class="pre">write(register,</span> <span class="pre">value)</span></code>. They do <strong>not</strong> provide a portable on-wire SPI word:
+the device-specific driver owns address width, read/write bits, byte order, and
+possible transfer splitting. Provide that established device codec as an
+encoder instead of guessing it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">recorder</span> <span class="o">=</span> <span class="n">SpiSequenceRecorder</span><span class="p">()</span>
+<span class="n">recorded_write</span> <span class="o">=</span> <span class="n">recorder</span><span class="o">.</span><span class="n">wrap_register_write</span><span class="p">(</span>
+    <span class="n">existing_driver</span><span class="o">.</span><span class="n">write_register</span><span class="p">,</span>
+    <span class="n">encode_write</span><span class="o">=</span><span class="n">existing_driver</span><span class="o">.</span><span class="n">encode_spi_write</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">existing_driver</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">recorded_write</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">encode_spi_write(register,</span> <span class="pre">value)</span></code> may return either one <code class="docutils literal notranslate"><span class="pre">SpiTransfer</span></code> or a
+sequence of them. A word wider than the current 32-bit Tick engine must be
+represented as multiple transfers. The existing AD9081 FFH configurator accepts
+the same injected <code class="docutils literal notranslate"><span class="pre">write_register</span></code> callback, so callers can capture its actual
+register-write order without changing its configuration flow.</p>
+<p>The generic Linux SPI interfaces do not expose another driver’s TX buffer as a
+stable user-space API. For an unmodified black-box kernel driver, add this small
+write-boundary hook, use a kernel instrumentation path, or capture MOSI/CS/SCLK
+with a logic analyzer. Do not infer raw words from debugfs register addresses.</p>
+</section>
+</section>
+<section id="scheduling-a-captured-sequence">
+<h2>Scheduling a captured sequence<a class="headerlink" href="#scheduling-a-captured-sequence" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick.hdl_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">AxiTimedCommandSchedulerModel</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">AxiTimedCommandSchedulerModel</span><span class="p">(</span><span class="n">queue_depth</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">write_time</span><span class="p">(</span><span class="mi">1_000</span><span class="p">)</span>
+<span class="n">captured</span><span class="o">.</span><span class="n">schedule</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">push_spi</span><span class="p">,</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+    <span class="n">start_timestamp</span><span class="o">=</span><span class="mi">1_200</span><span class="p">,</span>
+    <span class="n">inter_transfer_idle_ticks</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Each transfer starts only after the prior mode-0 transaction has released chip
+select: <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">bit_count</span> <span class="pre">*</span> <span class="pre">half_period_ticks</span> <span class="pre">+</span> <span class="pre">inter_transfer_idle_ticks</span></code>. This
+prevents overlapping launches on Tick’s one FPGA-local serializer.</p>
+<p>Tick has a one-entry completion window. A reported descriptor stops later
+reported descriptors until its completion is acknowledged, so <code class="docutils literal notranslate"><span class="pre">schedule()</span></code>
+requests a completion only for the <strong>final</strong> transaction by default. That final
+record proves all preceding descriptors launched in order. The last SPI wires
+become idle after its own <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">bit_count</span> <span class="pre">*</span> <span class="pre">half_period_ticks</span></code> duration; a
+completion is a launch timestamp, not an electrical-end timestamp.</p>
+</section>
+<section id="boundaries">
+<h2>Boundaries<a class="headerlink" href="#boundaries" title="Link to this heading"></a></h2>
+<p>Recording and replaying is not atomic with the original driver run: the
+recorder captures a configuration sequence first, and a later Tick run replays
+it at chosen device ticks. Verify the device state after the original driver
+initialization and after the replay on the target hardware. The current SPI RTL
+supports mode-0, MSB-first <strong>writes</strong> only; MISO/readback, non-mode-0 devices,
+and writes wider than 32 bits need RTL support before they can be replayed.</p>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="example-timed-spi-transaction.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Timed SPI Transaction</a>
+    <a href="notebooks/ad9081-zcu102-tx-frequency-hopping.html" title="Next document (Alt+Shift+RightArrow)" class="next">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This how-to mirrors the AD9081 NCO hop PoC and the PlutoSDR fastlock hop for the ADRV9009-ZU11EG (dual Talise) on the ADRV2CRR-FMC carrier — the board on labgrid place tron. The Tick HDL IP is dropped into the standard projects/adrv9009zu11eg/adrv2crr_fmc reference design via hdl/projects/adrv9009zu11eg/tick_adrv9009zu11eg_adrv2crr_fmc.tcl; its gpio_out low bits are sliced out as tick_fhm_gpio so a hard-timed edge can drive the Talise frequency hopping mode (FHM) trigger." name="description" />
+
+    <title>ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on tron) &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Capture SPI Transactions from Existing Linux Drivers" href="howto-spi-trace-capture.html" />
+    <link rel="prev" title="ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL" href="adrv9009-zu11eg-synchrona-hil.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a><ul>
+<li><a class="reference internal" href="#why-fhm-tick">Why FHM + Tick?</a></li>
+<li><a class="reference internal" href="#hardware-wiring">Hardware wiring</a></li>
+<li><a class="reference internal" href="#address-map-and-interrupt">Address map and interrupt</a></li>
+<li><a class="reference internal" href="#build">Build</a></li>
+<li><a class="reference internal" href="#verifying-the-scheduler">Verifying the scheduler</a></li>
+<li><a class="reference internal" href="#verifying-the-hop">Verifying the hop</a></li>
+<li><a class="reference internal" href="#caveats">Caveats</a></li>
+<li><a class="reference internal" href="#related-pages">Related pages</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="adrv9009-zu11eg-frequency-hopping-via-timed-gpio-validated-on-tron">
+<h1>ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)<a class="headerlink" href="#adrv9009-zu11eg-frequency-hopping-via-timed-gpio-validated-on-tron" title="Link to this heading"></a></h1>
+<p>This how-to mirrors the AD9081 <a class="reference internal" href="nco-hop-poc.html"><span class="std std-doc">NCO hop PoC</span></a> and the
+<a class="reference internal" href="pluto-fastlock-hop.html"><span class="std std-doc">PlutoSDR fastlock hop</span></a> for the <strong>ADRV9009-ZU11EG</strong>
+(dual Talise) on the <strong>ADRV2CRR-FMC</strong> carrier — the board on labgrid
+place <code class="docutils literal notranslate"><span class="pre">tron</span></code>. The Tick HDL IP is dropped into the standard
+<code class="docutils literal notranslate"><span class="pre">projects/adrv9009zu11eg/adrv2crr_fmc</span></code> reference design via
+<code class="docutils literal notranslate"><span class="pre">hdl/projects/adrv9009zu11eg/tick_adrv9009zu11eg_adrv2crr_fmc.tcl</span></code>;
+its <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> low bits are sliced out as <code class="docutils literal notranslate"><span class="pre">tick_fhm_gpio</span></code> so a
+hard-timed edge can drive the Talise <strong>frequency hopping mode (FHM)</strong>
+trigger.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><strong>Validated end-to-end on <code class="docutils literal notranslate"><span class="pre">tron</span></code> (2026-08-04).</strong> With the <code class="docutils literal notranslate"><span class="pre">--fhm-pins</span></code>
+bitstream, <code class="docutils literal notranslate"><span class="pre">examples/adrv9009_fhm_hop_demo.py</span></code> drove 5/5 timed hops:
+every Tick edge executed with <strong>0-tick skew</strong> and the Talise RF PLL
+read back <strong>exactly</strong> the staged frequency (+0 Hz), with the no-edge
+control confirming the GPIO edge is what commits each hop. The trigger
+route is an internal rewire of the Talise A <code class="docutils literal notranslate"><span class="pre">TAL_GPIO_0</span></code> SOM net
+(<code class="docutils literal notranslate"><span class="pre">adrv9009_gpio_00_a</span></code>) — opt-in via
+<code class="docutils literal notranslate"><span class="pre">prepare_adi_hdl_adrv9009.py</span> <span class="pre">--fhm-pins</span></code> (or <code class="docutils literal notranslate"><span class="pre">TICK_FHM_PINS=1</span></code>); the
+default build leaves the stock EMIO path intact. Scheduler bring-up
+for this board is covered in <a class="reference internal" href="adrv9009-zu11eg-bringup.html"><span class="doc">ADRV9009-ZU11EG (tron) — hardware-validated via JTAG production boot</span></a>.</p>
+</div>
+<section id="why-fhm-tick">
+<h2>Why FHM + Tick?<a class="headerlink" href="#why-fhm-tick" title="Link to this heading"></a></h2>
+<p>The ADRV9009 (Talise) supports a hardware <strong>Frequency Hopping Mode</strong>.
+Its trigger is a GPIO pin: from the Talise API and the ADI Linux driver,
+<code class="docutils literal notranslate"><span class="pre">TAL_FHM_GPIO_MODE</span></code> selects GPIO trigger mode, and <em>a low-to-high pulse
+on the mapped Talise ARM GPIO pin (<code class="docutils literal notranslate"><span class="pre">TAL_GPIO_0..15</span></code>) triggers a
+frequency hop</em> (<code class="docutils literal notranslate"><span class="pre">taliseFhmConfig_t.fhmGpioPin</span></code>,
+<code class="docutils literal notranslate"><span class="pre">TALISE_setFhmConfig</span></code>). Software configures the hop frequency
+bounds and enables FHM through the driver’s
+<code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode_enable</span></code> / <code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode</span></code> attributes;
+the <em>edge</em> is what commits each hop.</p>
+<p>A software-driven edge carries Linux scheduling and libiio round-trip
+jitter. Tick moves the edge into the FPGA: schedule a <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> for a
+future device tick, the IP drives the routed pin low-to-high on that
+exact tick, and the Talise hops with FPGA-cycle timing precision — the
+same value proposition as the AD9081 FFH and AD9361 fastlock paths,
+against the Talise FHM mechanism.</p>
+</section>
+<section id="hardware-wiring">
+<h2>Hardware wiring<a class="headerlink" href="#hardware-wiring" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        flowchart LR
+    Tick[&quot;Tick gpio_out[0]&quot;] --&gt; Slice[&quot;tick_fhm_gpio[0]&lt;br/&gt;(BD xlslice)&quot;]
+    Slice --&gt; Net[&quot;adrv9009_gpio_00_a&lt;br/&gt;(SOM net, stock XDC pin)&quot;]
+    Net --&gt; TalGPIO[&quot;Talise A ARM GPIO 0&lt;br/&gt;(TAL_GPIO_0)&quot;]
+    TalGPIO --&gt; FHM[&quot;Talise FHM trigger&lt;br/&gt;(low-to-high = hop)&quot;]
+    </pre><p>The trigger route is <strong>internal to the SOM design</strong> — no carrier rework,
+no new package pins. Three things must agree for the edge to reach the
+Talise FHM engine:</p>
+<ol class="arabic simple">
+<li><p><strong>HDL</strong> — the integration TCL slices <code class="docutils literal notranslate"><span class="pre">gpio_out[3:0]</span></code> into the
+<code class="docutils literal notranslate"><span class="pre">tick_fhm_gpio</span></code> BD port; with <code class="docutils literal notranslate"><span class="pre">--fhm-pins</span></code> the prepare script rewires
+<code class="docutils literal notranslate"><span class="pre">adrv9009_gpio_00_a</span></code> (Talise A <code class="docutils literal notranslate"><span class="pre">TAL_GPIO_0</span></code>, EMIO gpio bit 32) out of
+the main IOBUF and drives it from <code class="docutils literal notranslate"><span class="pre">tick_fhm_gpio[0]</span></code>. The pin keeps
+its stock SOM constraint.</p></li>
+<li><p><strong>Driver FHM config</strong> — the adrv9009 node’s
+<code class="docutils literal notranslate"><span class="pre">adi,fhm-config-fhm-gpio-pin</span></code> must name the same Talise ARM GPIO.
+The 2023_r2_p1 driver <strong>defaults</strong> already match this route:
+<code class="docutils literal notranslate"><span class="pre">fhmGpioPin</span></code> defaults to 0 (<code class="docutils literal notranslate"><span class="pre">TAL_GPIO_0</span></code>) and
+<code class="docutils literal notranslate"><span class="pre">adi,fhm-mode-fhm-trigger-mode</span></code> defaults to 0 = <code class="docutils literal notranslate"><span class="pre">TAL_FHM_GPIO_MODE</span></code>,
+so the stock devicetree needs no change.</p></li>
+<li><p><strong>Runtime</strong> — write <code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode_enable</span> <span class="pre">=</span> <span class="pre">1</span></code> on the
+adrv9009-phy TRX-LO channel (this calls <code class="docutils literal notranslate"><span class="pre">TALISE_setFhmConfig</span></code> +
+<code class="docutils literal notranslate"><span class="pre">TALISE_setFhmMode</span></code>), set the next hop frequency via
+<code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode</span></code>, then let Tick drive the low→high edge.</p></li>
+</ol>
+</section>
+<section id="address-map-and-interrupt">
+<h2>Address map and interrupt<a class="headerlink" href="#address-map-and-interrupt" title="Link to this heading"></a></h2>
+<p>The integration TCL places the scheduler at block-design address
+<code class="docutils literal notranslate"><span class="pre">0x46000000</span></code> (clearly free above <code class="docutils literal notranslate"><span class="pre">axi_sysid_0</span></code>). On this ZynqMP design
+the PL→PS aperture offset is <strong>+0x40000000</strong> — verified from the carrier
+devicetree, where <code class="docutils literal notranslate"><span class="pre">i2s_tx_dma</span></code> (block-design <code class="docutils literal notranslate"><span class="pre">0x41001000</span></code>) appears as
+<code class="docutils literal notranslate"><span class="pre">dma&#64;81001000</span></code> and <code class="docutils literal notranslate"><span class="pre">axi_i2s_adi</span></code> (<code class="docutils literal notranslate"><span class="pre">0x42000000</span></code>) as <code class="docutils literal notranslate"><span class="pre">&#64;82000000</span></code>. So the
+driver sees the IP at <strong>PS-physical <code class="docutils literal notranslate"><span class="pre">0x86000000</span></code></strong>, which is the <code class="docutils literal notranslate"><span class="pre">reg</span></code>
+the <a class="reference download internal" download="" href="_downloads/6cb14d7d0f2f092ee4d189a4cfbca6f6/zynqmp-adrv9009zu11eg-tick-scheduler.dtsi"><span class="xref download myst">Tick devicetree fragment</span></a>
+uses.</p>
+<p>The completion interrupt is on <strong>ps-15</strong>. Note this differs from the
+AD9081/ZCU102 and Pluto integrations (ps-14): on the ADRV2CRR-FMC
+carrier ps-14 is already taken by <code class="docutils literal notranslate"><span class="pre">axi_fan_control_0</span></code>.</p>
+</section>
+<section id="build">
+<h2>Build<a class="headerlink" href="#build" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># (1) Patch an ADI hdl_2026_r1 checkout with the FHM trigger wired</span>
+<span class="c1">#     (internal TAL_GPIO_0 rewire — no XDC editing needed) and build,</span>
+<span class="c1">#     e.g. remotely on the Vivado 2025.1 host:</span>
+<span class="nv">TICK_FHM_PINS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>scripts/build_adi_hdl_tick_remote.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--adi-hdl-checkout<span class="w"> </span>/path/to/adi-hdl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-script<span class="w"> </span>scripts/build_adi_hdl_tick_adrv9009zu11eg.sh
+<span class="c1"># (equivalently: python3 scripts/prepare_adi_hdl_adrv9009.py --fhm-pins … &amp;&amp; make)</span>
+
+<span class="c1"># (2) Cross-compile the Tick kernel module (same ARMv8 / ADI Linux 2023_r2</span>
+<span class="c1">#     tree as the ZCU102/AD9081 target — see the DT README).</span>
+
+<span class="c1"># (3) Boot tron with the new bitstream + module + the Tick DT fragment.</span>
+</pre></div>
+</div>
+</section>
+<section id="verifying-the-scheduler">
+<h2>Verifying the scheduler<a class="headerlink" href="#verifying-the-scheduler" title="Link to this heading"></a></h2>
+<p>Independent of FHM, the Tick scheduler is fully exercisable on <code class="docutils literal notranslate"><span class="pre">tron</span></code> as
+the generic timed-command primitive once the module is loaded — the same
+attribute surface and the same timing-characterization examples used on
+the AD9081 target apply:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>iio_attr<span class="w"> </span>-d<span class="w"> </span>axi-timed-command-scheduler<span class="w"> </span>time_tick_hz<span class="w">          </span><span class="c1"># expect 100000000</span>
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;tron-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timebase_calibration_plot.py
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;tron-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timed_gpio_staircase_plot.py
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;tron-host&gt;<span class="w"> </span>python3<span class="w"> </span>examples/scheduling_horizon_plot.py
+</pre></div>
+</div>
+<p>Those verify the device-time counter, timed GPIO execution, and the
+scheduling horizon on the ADRV9009 board without needing the FHM
+routing — a useful first bring-up step before wiring the trigger pin.</p>
+</section>
+<section id="verifying-the-hop">
+<h2>Verifying the hop<a class="headerlink" href="#verifying-the-hop" title="Link to this heading"></a></h2>
+<p>With the <code class="docutils literal notranslate"><span class="pre">--fhm-pins</span></code> bitstream loaded,
+<code class="docutils literal notranslate"><span class="pre">examples/adrv9009_fhm_hop_demo.py</span></code> runs the closed-loop check: it
+enables FHM, arms each hop frequency via <code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode</span></code>,
+schedules the Tick rising edge (plus a falling edge to re-arm), and
+reads the <strong>actual RF PLL frequency</strong> back from the Talise ARM
+(<code class="docutils literal notranslate"><span class="pre">TALISE_getFhmRfPllFrequency</span></code>) — a match proves the timed edge reached
+the FHM engine. A negative control arms a hop without an edge and
+requires the PLL to stay put.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;tron-board&gt;<span class="w"> </span>python3<span class="w"> </span>examples/adrv9009_fhm_hop_demo.py
+</pre></div>
+</div>
+</section>
+<section id="caveats">
+<h2>Caveats<a class="headerlink" href="#caveats" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>The FHM engine is a one-stage pipeline.</strong> Each GPIO edge swaps the
+RF PLL to the frequency staged by the <em>previous</em>
+<code class="docutils literal notranslate"><span class="pre">frequency_hopping_mode</span></code> arm (the first edge lands on
+<code class="docutils literal notranslate"><span class="pre">adi,fhm-mode-fhm-init-frequency_hz</span></code>, default 2450 MHz), then the
+ARM stages your latest armed value for the next edge. Plan hop
+schedules one edge ahead — the demo models exactly this, and treating
+the hop as immediate reads back a one-behind sequence.</p></li>
+<li><p><strong>Dual Talise.</strong> The ADRV9009-ZU11EG carries two Talise devices; FHM
+and its trigger pin are per-device. Route and configure the trigger
+for whichever device (or both, on separate <code class="docutils literal notranslate"><span class="pre">tick_fhm_gpio</span></code> bits) you
+intend to hop.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code> is 100 MHz (sys_cpu_clk), matching the other ZynqMP
+builds; verify with <a class="reference internal" href="example-timebase-calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">example-timebase-calibration</span></code></span></a>
+after bring-up.</p></li>
+</ul>
+</section>
+<section id="related-pages">
+<h2>Related pages<a class="headerlink" href="#related-pages" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> — the validated AD9081/ZCU102 hopping reference.</p></li>
+<li><p><a class="reference internal" href="pluto-fastlock-hop.html"><span class="doc">PlutoSDR fastlock hopping via timed GPIO (PoC)</span></a> — the AD9361 fastlock analogue.</p></li>
+<li><p><a class="reference internal" href="hdl-axi-timed-command-scheduler.html"><span class="doc">AXI Timed Command Scheduler IP</span></a> — the IP the integration drops in.</p></li>
+<li><p><a class="reference internal" href="mini2-hardware-runbook.html"><span class="doc">mini2 Hardware Runbook</span></a> — the labgrid deployment pattern this
+board’s bring-up will follow.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="adrv9009-zu11eg-synchrona-hil.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a>
+    <a href="howto-spi-trace-capture.html" title="Next document (Alt+Shift+RightArrow)" class="next">Capture SPI Transactions from Existing Linux Drivers</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

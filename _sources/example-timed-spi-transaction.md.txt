@@ -1,0 +1,98 @@
+# Timed SPI Transaction
+
+`SPI_TRANSFER` launches an FPGA-local mode-0 (CPOL=0, CPHA=0), MSB-first SPI
+write on an exact Tick device-time edge. It is for a signal that must begin at a
+chosen hardware tick, not for ordinary Linux SPI traffic.
+
+The runnable
+[`examples/timed_spi_transaction.py`](https://github.com/tfcollins/tick/blob/main/examples/timed_spi_transaction.py)
+uses the register-level model, so it needs no FPGA image or attached board.
+
+## Run the simulation-first example
+
+```bash
+pip install -e ".[test]"
+python3 examples/timed_spi_transaction.py
+```
+
+Expected output:
+
+```text
+SPI launched: seq=73 tick=100000000 cs=2 tx=0x000000a5 bits=8 half_period_ticks=5
+```
+
+The completion tick is the hard-timed **launch** tick. The separate serial
+engine then asserts the selected active-low CS line and clocks the staged word
+without host intervention.
+
+## Submit a transaction
+
+```python
+from tick import Status
+from tick.hdl_model import AxiTimedCommandSchedulerModel
+
+model = AxiTimedCommandSchedulerModel(tick_hz=100_000_000)
+model.write_time(90_000_000)
+model.push_spi(
+    sequence_id=73,
+    timestamp=100_000_000,
+    chip_select=2,
+    tx_word=0xA5,
+    bit_count=8,
+    half_period_ticks=5,
+)
+
+completion = model.advance_to(100_000_000)[0]
+assert completion.status_name == Status.EXECUTED.name
+assert completion.executed_timestamp_ticks == 100_000_000
+```
+
+`push_spi()` packs the descriptor arguments as follows:
+
+| Field | Descriptor location | Valid range |
+|---|---|---:|
+| transmit word | `args[0]` | 32-bit unsigned |
+| chip select | `args[1]` bits 7:0 | 0–7 |
+| bit count | `args[1]` bits 15:8 | 1–32 |
+| SPI half-period | `args[1]` bits 31:16 | 1–65535 Tick clocks |
+
+Only the low `bit_count` bits are emitted, MSB first. The hardware exposes
+`spi_cs_n[7:0]`, `spi_sclk`, and `spi_mosi`; its ZCU102 integration externalizes
+these ports for board-top-level pin assignment. A deployed bitstream advertises
+this capability through `Capability.SPI_TARGET`.
+
+## Completion does not mean wire-idle
+
+A completion proves that the scheduler launched the transaction at its requested
+tick. It does **not** mean the last SCLK edge has occurred. For a transaction
+with `bit_count` bits and half-period `H`, reserve more than
+`2 * bit_count * H` Tick clocks before the next SPI launch. This avoids trying
+to launch while the one shared FPGA-local SPI serializer still owns CS.
+
+The ordinary descriptor repeat fields remain available: use `Flag.REPEAT` with
+`args[2]` as occurrence count and `args[3]` as period. Choose a period that
+satisfies the same wire-idle spacing rule. See {doc}`repeating-tasks` for the
+completion-window and repeat semantics.
+
+## Submit raw descriptors
+
+Hosts using the IIO descriptor interface rather than `push_spi()` submit the
+same values explicitly:
+
+```python
+from tick import CommandDescriptor, CommandID, Flag, TargetFamily
+
+spi = CommandDescriptor(
+    command_id=CommandID.SPI_TRANSFER,
+    target_id=TargetFamily.SPI,
+    timestamp_ticks=100_000_000,
+    flags=Flag.REPORT_COMPLETION | Flag.LATE_DROP,
+    sequence_id=73,
+    # args[0] TX word; args[1] = half_period << 16 | bit_count << 8 | CS.
+    args=(0xA5, (5 << 16) | (8 << 8) | 2),
+)
+```
+
+`CommandDescriptor` rejects an invalid CS number, zero/oversized bit count, or
+zero half-period before a malformed descriptor reaches the device. Consult
+{doc}`command-interface` for the stable wire contract.

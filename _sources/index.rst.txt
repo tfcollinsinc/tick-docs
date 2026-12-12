@@ -1,0 +1,242 @@
+Tick
+====
+
+**A hard-timed command primitive for ADI / libiio SDR stacks.**
+
+Tick adds an FPGA-resident scheduler IP to a stock ADI HDL reference
+design so a host application can pre-stage a sequence of GPIO, marker,
+stream-gate, and TDD-sync actions and have them fire on exact future
+device-time ticks — bounded by the FPGA clock period, not Linux
+scheduling jitter. The same 48-byte descriptor wire format is used
+everywhere: in the Python scheduler model, in the iverilog testbench,
+in the AXI-Lite RTL, in the Linux IIO driver, in the libiio host
+clients.
+
+Quick start
+-----------
+
+Get something visible in under a minute — no hardware required.
+Tick's register-level Python model exercises the same 48-byte wire
+contract that the RTL, the IIO driver, and the libiio clients use:
+
+.. code-block:: bash
+
+   git clone https://github.com/tfcollins/tick.git
+   cd tick
+   pip install -e ".[test]"
+
+   # 1. Walk the supported target families through the Python model.
+   python3 examples/all_target_families.py
+
+   # 2. Render an HDL-style waveform of a mixed-family command burst.
+   python3 examples/hdl_sim_waveform.py --out /tmp/tick-waveform.png
+
+   # 3. Run the full test suite (iverilog used if installed).
+   python3 -m pytest -q
+
+The first script prints what each target family does as side effects
+on ``gpio_out`` / ``marker_out`` / ``stream_gate_en`` / ``tdd_sync_o``.
+The second renders the same kind of trace you would get from opening a
+VCD in GTKWave — see the embedded sample in :doc:`examples` under
+"HDL Simulation Waveform". The third runs ~330 tests in under 30
+seconds on a laptop.
+
+From there:
+
+* :doc:`hdl-model-simulation` is the guided tutorial.
+* :doc:`examples` catalogues every script with screenshots.
+* :doc:`nco-hop-poc` walks the AD9081/ZCU102 hardware path; the
+  PlutoSDR analogue is :doc:`pluto-fastlock-hop`.
+* :doc:`build-deploy-test-workflow` ties together remote synthesis on
+  ``nemo.local``, labgrid deploy on place ``mini2``, and the
+  ``verify_tick_evidence.py`` cross-check.
+
+What you can do with Tick today
+-------------------------------
+
+Four hard-timed target families dispatched in a single descriptor stream:
+
+* **GPIO_WRITE** — atomic mask/value update on ``gpio_out``. Used by
+  the AD9081 NCO-hop PoC and the PlutoSDR fastlock-hop PoC to drive
+  converter chip GPIOs on a sample-accurate edge.
+* **MARKER_PULSE** — single-cycle (or width-N) pulse on a chosen
+  ``marker_out`` line. Useful for scope triggers and cross-board sync.
+* **STREAM_GATE** — latched enable level on a chosen
+  ``stream_gate_en`` line. Gates AXI-Stream RX/TX DMA flow on a tick
+  boundary.
+* **TDD_SYNC** — sync (and optional start) pulse for an ``axi_tdd``
+  instance. Aligns RF framing edges to the device-time epoch.
+* **SPI_TRANSFER** — mode-0, MSB-first transaction launch on an
+  FPGA-local SPI controller. The scheduler fixes the CS assertion edge;
+  the serializer clocks the staged word without host intervention. See
+  :doc:`example-timed-spi-transaction`.
+
+See :doc:`hdl-axi-timed-command-scheduler` for the full register / IP
+contract and :doc:`theory-descriptor-lifecycle` for the conceptual
+model behind every dispatch.
+
+Supported targets
+-----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 22 50
+
+   * - Target
+     - Status
+     - Notes
+   * - AD9081-FMCA-EBZ on ZCU102
+     - Validated end-to-end
+     - 100 MHz tick rate, FFH NCO-hopping PoC, labgrid-driven CI on the
+       ``mini2`` place. See :doc:`mini2-hardware-runbook` and
+       :doc:`nco-hop-poc`.
+   * - ADALM-PLUTO (Z7010 + AD9363)
+     - Integration artifacts
+     - 100 MHz tick rate, AD9361 fastlock GPIO hopping. Board-specific
+       CTRL_IN pin XDC needed. See :doc:`pluto-fastlock-hop`.
+   * - ADRV9009 on ZC706 (``nemo``)
+     - Timed GPIO validated on hardware (CI)
+     - 50 MHz tick rate made in the PL (100 MHz did not close timing on
+       Zynq-7000 with repeats), loaded at runtime on the stock Kuiper boot;
+       ``zc706-repeat-hil.yml`` runs the finite-repeat test. The runtime load
+       resets the ADRV9009 JESD link, so only the scheduler is tested. Talise
+       FHM hop is planned. See :doc:`adrv9009-zc706-hop`.
+   * - ADRV9361-Z7035 on ADRV1CRR-FMC (``lablp``)
+     - Timed GPIO validated on hardware (CI); FastLock hop is integration artifacts
+     - 50 MHz tick rate made in the PL (100 MHz does not close timing on 7-series
+       -2L with repeats), Zynq-7000. Tick drives the AD9361 fast lock profile
+       select pins CTRL_IN[3:1]; loaded at runtime on the stock Kuiper boot;
+       ``lablp-repeat-hil.yml`` checks the finite repeat and the pin readback. The
+       RF hop is validated in hopcap. See :doc:`adrv9361z7035-tick`.
+   * - ADRV9009-ZU11EG on ADRV2CRR-FMC (``tron``)
+     - Scheduler + timed FHM hop validated
+     - 100 MHz tick rate (measured 99.9989 MHz), ZynqMP. JTAG production
+       boot with the Tick PL in place before Linux boots — dual Talise +
+       JESD stack healthy alongside the scheduler. Timed Talise FHM hops
+       validated closed-loop (5/5 edges, 0-tick skew, exact PLL
+       readback) via the internal TAL_GPIO_0 route. Optional SYNCHRONA clock +
+       closed-loop pulse/epoch HIL is available. See
+       :doc:`adrv9009-zu11eg-bringup`, :doc:`adrv9009-fhm-hop`, and
+       :doc:`adrv9009-zu11eg-synchrona-hil`.
+   * - Python / iverilog simulation
+     - Always available
+     - Register-level model + iverilog testbench cover every feature.
+       See :doc:`hdl-model-simulation` and the
+       HDL-simulation waveform example in :doc:`examples`.
+
+Each validated row is exercised by a CI workflow that takes no inputs. Run one with
+``gh workflow run <workflow> -R tfcollins/tick --ref main``: ``hardware.yml``
+(AD9081/ZCU102), ``tron-repeat-hil.yml``, ``zc706-repeat-hil.yml`` or
+``lablp-repeat-hil.yml``. The machine-readable matrix is ``support.json`` in the
+repository root; the per-board pages above give prerequisites and passing runs.
+
+Intentionally out of scope
+--------------------------
+
+* PTP-backed time discipline (the architecture allows it; the
+  prototype does not implement it yet — see
+  :doc:`architecture-proposal`).
+* Per-sample I/Q switching — Tick steps state at AXI-Lite clock edges,
+  not at the JESD204 sample edge. Per-sample handling is the
+  converter's responsibility.
+* AD9081 converter-control beyond GPIO-driven NCO profile select.
+  Other converter operations stay on the standard libiio path.
+* Continuous-wave chirps. Tick steps between pre-staged profiles; for
+  per-sample frequency advance a different IP is needed.
+
+Documentation map
+-----------------
+
+This site follows the `Diátaxis framework <https://diataxis.fr/>`_, with
+smaller navigation groups so each sidebar section has one clear purpose:
+
+* **Getting started** — installation and a guided first simulation.
+* **Examples** — runnable software examples and their expected output.
+* **How-to guides** — board- and device-specific integration recipes.
+* **Build, deploy, and operate** — synthesis, deployment, evidence, and
+  lab operation workflows.
+* **Reference** — look-ups for the descriptor wire contract, IP, driver,
+  and Python API.
+* **Concepts** — the timing and scheduling ideas behind Tick.
+* **Design and verification** — architecture, integration, and validation
+  rationale.
+
+Where to start:
+
+* **First time here?** Run :doc:`usage` then walk through an example
+  from :doc:`examples`.
+* **Integrating Tick into your own ADI HDL checkout?** Jump to
+  :doc:`build-deploy-test-workflow`.
+* **Want to understand the timing model?** Read
+  :doc:`theory-device-time` then
+  :doc:`theory-descriptor-lifecycle`.
+* **Why use Tick at all for RF hopping?** Start with
+  :doc:`theory-hard-timed-hopping`.
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Getting started
+
+   usage
+   hdl-model-simulation
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Examples
+
+   examples
+   repeating-tasks.md
+   example-timebase-calibration.md
+   example-timed-gpio-staircase.md
+   example-scheduling-horizon.md
+   example-timed-capture.md
+   example-timed-spi-transaction.md
+   example-recorded-spi-sequence.md
+   notebooks/ad9081-zcu102-tx-frequency-hopping
+
+.. toctree::
+   :maxdepth: 1
+   :caption: How-to guides
+
+   nco-hop-poc.md
+   pluto-fastlock-hop.md
+   adrv9009-zc706-hop.md
+   adrv9361z7035-tick.md
+   adrv9009-zu11eg-bringup.md
+   adrv9009-zu11eg-synchrona-hil.md
+   adrv9009-fhm-hop.md
+   howto-spi-trace-capture.md
+   howto-event-planner.md
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Build, deploy, and operate
+
+   build-deploy-test-workflow
+   mini2-hardware-runbook.md
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Reference
+
+   api
+   command-interface.md
+   hdl-axi-timed-command-scheduler
+   driver-axi-timed-command-scheduler
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Concepts
+
+   theory-device-time.md
+   theory-descriptor-lifecycle.md
+   theory-hard-timed-hopping.md
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Design and verification
+
+   architecture-proposal.md
+   kernel-hdl-prototype
+   integration-plan.md
+   verification-plan.md

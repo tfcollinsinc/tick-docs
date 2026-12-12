@@ -1,0 +1,144 @@
+# PlutoSDR fastlock hopping via timed GPIO (PoC)
+
+This how-to mirrors the AD9081 [NCO hop PoC](nco-hop-poc.md) for the
+ADALM-PLUTO. The Tick HDL IP is dropped into the standard
+`projects/pluto` reference design via
+`hdl/projects/pluto/tick_pluto.tcl`; its `gpio_out[3:0]`
+slice is routed to the AD9363's `CTRL_IN[3:0]` chip pins; the AD9363
+is put into Fast Lock Profile Pin Select mode so the value Tick drives
+on `CTRL_IN[3:1]` selects a pre-stored RX/TX LO profile.
+
+## Why fastlock + Tick?
+
+A software-mediated AD9361 LO retune (writing
+`out_altvoltage0_RX_LO_frequency` from userspace) executes the full
+PLL bring-up sequence — easily ~100 µs, with Linux scheduling and
+libiio round-trip jitter on top. The AD9361's **fastlock** feature
+caches a complete PLL state in one of eight RX (and eight TX) slots;
+recalling a saved profile collapses retune to a single SPI write
+plus VCO settling — roughly an order of magnitude faster.
+
+Pin-selected fastlock pushes the recall trigger off the SPI bus
+entirely: drive a 3-bit code on `CTRL_IN[3:1]` and the chip switches to
+that profile. The profile follows CTRL_IN1 through CTRL_IN3, as the
+ADRV9361-Z7035 hop port measured on `lablp` on 2026-11-25 (with CTRL_IN[2:0] = code and CTRL_IN3 high, every
+code selected profile `{1, code[2], code[1]}`). The Tx block (0x29A) is identical but applies to the Tx
+profiles, so with both enabled one code selects the RX and TX profile of the
+same index together. Tick
+provides the timing authority — schedule a `GPIO_WRITE` for a future
+device-tick, the IP fires it on that tick, the AD9363 hops.
+
+## Architecture
+
+```{eval-rst}
+.. raw:: html
+   :file: _static/images/pluto-fastlock-architecture.svg
+```
+
+The five-block flow:
+
+1. **Host** — runs `configure_ad9361_fastlock_gpio.py` once to save
+   profiles 0..N-1 (`fastlock_store`), recall profile 0 to enter fast
+   lock mode, and set Profile Pin Select (AD9361 regs `0x25A` / `0x29A`
+   D1, with Mode Enable D0). Then runs
+   `ad9361_fastlock_hop_poc.py` to submit a burst of Tick
+   `GPIO_WRITE` descriptors.
+2. **PlutoSDR Linux** — `ad9361-phy` driver carries the SPI traffic
+   for the one-time setup; `axi-timed-command-scheduler` IIO driver
+   accepts the descriptor stream and reads completions.
+3. **PL fabric (Z7010)** — Tick IP holds the 64-bit device-time
+   counter and FIFO. `gpio_out[3:0]` is sliced off and exported as
+   `tick_ctrl_in[3:0]`.
+4. **Board routing** — `tick_pluto_ctrl_in_pins.xdc` (placeholder
+   shipped) constrains the four FPGA pins to whichever package pins
+   your board uses to reach AD9363 chip pins A8/A9/B6/B7.
+5. **AD9363 chip** — fastlock pin-recall logic decodes
+   `CTRL_IN[3:1]` and loads the matching profile.
+
+## One-time setup
+
+```bash
+# (1) Build the bitstream (see prepare script note below)
+python3 scripts/prepare_adi_hdl_pluto.py /path/to/adi-hdl
+cd /path/to/adi-hdl/projects/pluto
+# Edit tick_pluto_ctrl_in_pins.xdc with your board's pin numbers,
+# then build with the standard Pluto Make flow:
+make
+
+# (2) Cross-compile the Tick kernel module against the plutosdr-fw kernel
+#   (see kernel/dts/zynq-pluto-tick-scheduler.README.md)
+
+# (3) Boot Pluto with the new bitstream + module + DT overlay
+```
+
+## Per-run
+
+```bash
+export TICK_IIO_URI=ip:192.168.2.1
+export TICK_PLUTO_SSH=root@192.168.2.1
+
+# Pre-program four RX profiles centred 5 MHz apart.
+python3 examples/configure_ad9361_fastlock_gpio.py \
+    --rx-freqs 915e6,920e6,925e6,930e6
+
+# Fire the hop sequence: profiles 0..3 at +3/+4/+5/+6 ms from now.
+python3 examples/ad9361_fastlock_hop_poc.py
+```
+
+Expected output (matching the AD9081 PoC format):
+
+```text
+scheduler tick rate: 100.0 MHz, queue depth: 16
+t0 (current_time_ticks) = 4123456
+   seq      +ms            tick   profile       value
+  0xb000    3.000        4423456         0  0x00000000
+  0xb001    4.000        4523456         1  0x00000001
+  0xb002    5.000        4623456         2  0x00000002
+  0xb003    6.000        4723456         3  0x00000003
+submitting fastlock hop sequence...
+sleeping 6.50s for sequence to fire...
+reading completions...
+  hop 0xb000 profile=0 status=EXECUTED      executed=4423456 skew=+0 ticks (+0.000 us)
+  hop 0xb001 profile=1 status=EXECUTED      executed=4523456 skew=+0 ticks (+0.000 us)
+  hop 0xb002 profile=2 status=EXECUTED      executed=4623456 skew=+0 ticks (+0.000 us)
+  hop 0xb003 profile=3 status=EXECUTED      executed=4723456 skew=+0 ticks (+0.000 us)
+```
+
+## Observability
+
+To confirm the hop actually moved the converter's tone, point an
+external receiver (or another SDR) at the Pluto's TX port and capture
+a long buffer spanning the hop window. The
+`examples/ad9081_nco_hop_waterfall.py` STFT pipeline is reusable as
+long as you point `TICK_IIO_URI` at the Pluto and override
+`--rx-device cf-ad9361-lpc` (or whichever name shows up in
+`iio_info`).
+
+Without external instrumentation the visible signals are:
+
+* Tick `completion_status` per descriptor — proves the timed write
+  fired at the requested device-tick (`skew=+0` on a healthy
+  bitstream).
+* `iio_attr -d ad9361-phy fastlock_recall` round-trip — confirms the
+  chip accepted the profile save / recall sequence.
+* A logic analyser on the four `tick_ctrl_in` package pins — proves
+  the 4-bit code reached the AD9363 input edge.
+
+## Caveats
+
+* The standard ADALM-PLUTO board does **not** route AD9363 CTRL_IN
+  pins to FPGA package pins by default. The placeholder
+  `tick_pluto_ctrl_in_pins.xdc` documents this; usable pins depend on
+  board rework, a custom carrier, or a rev with the pins bonded out.
+* `TIME_TICK_HZ` is parametrised at 100 MHz for the Pluto build
+  (matching the AD9081/ZCU102 build) because the Z7010 fabric runs
+  the AXI-Lite domain at 100 MHz. Adjust the integration TCL
+  parameter and the DT `adi,time-tick-hz` together if you re-clock —
+  and verify with {doc}`example-timebase-calibration`; a wrong value
+  scales every timed offset silently.
+* The fastlock profile bank is per-direction: 8 RX profiles + 8 TX
+  profiles, so the 4-bit CTRL_IN code can address up to 16 unique
+  configurations (RX-only or TX-only). For simultaneous RX+TX hopping
+  on different schedules, use two distinct GPIO_WRITE descriptor
+  streams targeting different bits within `gpio_out` and wire them to
+  separate CTRL_IN groups.

@@ -1,0 +1,56 @@
+API Reference
+=============
+
+Public Package
+--------------
+
+.. automodule:: tick
+
+Descriptors
+-----------
+
+.. automodule:: tick.descriptor
+   :members:
+   :undoc-members:
+
+Constants
+---------
+
+.. automodule:: tick.enums
+   :members:
+   :undoc-members:
+
+Scheduler
+---------
+
+.. automodule:: tick.scheduler
+   :members:
+   :undoc-members:
+
+HDL Model
+---------
+
+.. automodule:: tick.hdl_model
+   :members:
+   :undoc-members:
+
+Timing Characterization
+-----------------------
+
+.. automodule:: tick.timing
+   :members:
+   :undoc-members:
+
+Scheduling Horizon
+------------------
+
+.. automodule:: tick.horizon
+   :members:
+   :undoc-members:
+
+Timed Capture and Transmission
+------------------------------
+
+.. automodule:: tick.capture
+   :members:
+   :undoc-members:

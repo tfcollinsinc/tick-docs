@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This how-to mirrors the AD9081 NCO hop PoC for the ADALM-PLUTO. The Tick HDL IP is dropped into the standard projects/pluto reference design via hdl/projects/pluto/tick_pluto.tcl; its gpio_out[3:0] slice is routed to the AD9363’s CTRL_IN[3:0] chip pins; the AD9363 is put into Fast Lock Profile Pin Select mode so the value Tick drives on CTRL_IN[3:1] selects a pre-stored RX/TX LO profile." name="description" />
+
+    <title>PlutoSDR fastlock hopping via timed GPIO (PoC) &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="ADRV9009 on ZC706 (nemo) — hardware-validated ADRV9009 target" href="adrv9009-zc706-hop.html" />
+    <link rel="prev" title="AD9081 NCO Hopping via Timed GPIO (PoC)" href="nco-hop-poc.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">PlutoSDR fastlock hopping via timed GPIO (PoC)</a><ul>
+<li><a class="reference internal" href="#why-fastlock-tick">Why fastlock + Tick?</a></li>
+<li><a class="reference internal" href="#architecture">Architecture</a></li>
+<li><a class="reference internal" href="#one-time-setup">One-time setup</a></li>
+<li><a class="reference internal" href="#per-run">Per-run</a></li>
+<li><a class="reference internal" href="#observability">Observability</a></li>
+<li><a class="reference internal" href="#caveats">Caveats</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="plutosdr-fastlock-hopping-via-timed-gpio-poc">
+<h1>PlutoSDR fastlock hopping via timed GPIO (PoC)<a class="headerlink" href="#plutosdr-fastlock-hopping-via-timed-gpio-poc" title="Link to this heading"></a></h1>
+<p>This how-to mirrors the AD9081 <a class="reference internal" href="nco-hop-poc.html"><span class="std std-doc">NCO hop PoC</span></a> for the
+ADALM-PLUTO. The Tick HDL IP is dropped into the standard
+<code class="docutils literal notranslate"><span class="pre">projects/pluto</span></code> reference design via
+<code class="docutils literal notranslate"><span class="pre">hdl/projects/pluto/tick_pluto.tcl</span></code>; its <code class="docutils literal notranslate"><span class="pre">gpio_out[3:0]</span></code>
+slice is routed to the AD9363’s <code class="docutils literal notranslate"><span class="pre">CTRL_IN[3:0]</span></code> chip pins; the AD9363
+is put into Fast Lock Profile Pin Select mode so the value Tick drives
+on <code class="docutils literal notranslate"><span class="pre">CTRL_IN[3:1]</span></code> selects a pre-stored RX/TX LO profile.</p>
+<section id="why-fastlock-tick">
+<h2>Why fastlock + Tick?<a class="headerlink" href="#why-fastlock-tick" title="Link to this heading"></a></h2>
+<p>A software-mediated AD9361 LO retune (writing
+<code class="docutils literal notranslate"><span class="pre">out_altvoltage0_RX_LO_frequency</span></code> from userspace) executes the full
+PLL bring-up sequence — easily ~100 µs, with Linux scheduling and
+libiio round-trip jitter on top. The AD9361’s <strong>fastlock</strong> feature
+caches a complete PLL state in one of eight RX (and eight TX) slots;
+recalling a saved profile collapses retune to a single SPI write
+plus VCO settling — roughly an order of magnitude faster.</p>
+<p>Pin-selected fastlock pushes the recall trigger off the SPI bus
+entirely: drive a 3-bit code on <code class="docutils literal notranslate"><span class="pre">CTRL_IN[3:1]</span></code> and the chip switches to
+that profile. The profile follows CTRL_IN1 through CTRL_IN3, as the
+ADRV9361-Z7035 hop port measured on <code class="docutils literal notranslate"><span class="pre">lablp</span></code> on 2026-11-25 (with CTRL_IN[2:0] = code and CTRL_IN3 high, every
+code selected profile <code class="docutils literal notranslate"><span class="pre">{1,</span> <span class="pre">code[2],</span> <span class="pre">code[1]}</span></code>). The Tx block (0x29A) is identical but applies to the Tx
+profiles, so with both enabled one code selects the RX and TX profile of the
+same index together. Tick
+provides the timing authority — schedule a <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> for a future
+device-tick, the IP fires it on that tick, the AD9363 hops.</p>
+</section>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading"></a></h2>
+<svg xmlns="http://www.w3.org/2000/svg" class="adi-figure no-background"
+     viewBox="0 0 1100 500" width="100%"
+     style="max-width: 1080px; height: auto;">
+  <style>
+    svg.adi-figure {
+      --adi-fill-info:   #d4e1ec;
+      --adi-fill-drv:    #cbd9e8;
+      --adi-fill-mcu:    #f4dca0;
+      --adi-fill-hw:     #f7c8a4;
+      --adi-fill-app:    #e0d0e8;
+      --adi-fill-blank:  #ffffff;
+      --adi-box-stroke:  #c9bfa9;
+      --adi-panel-bg:    #f7f1e6;
+      --adi-panel-stroke:#e3dcc9;
+      --adi-datax-bg:    #e4ecf6;
+      --adi-datax-stroke:#b6c4dc;
+      --adi-text-strong: #2b2a26;
+      --adi-text-muted:  #6b6660;
+      --adi-arrow:       #b3aa97;
+      --adi-accent:      #6b8aaa;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg.adi-figure {
+        --adi-fill-info: #2a3a52; --adi-fill-drv: #243246;
+        --adi-fill-mcu: #4d402a;  --adi-fill-hw: #4d3525;
+        --adi-fill-app: #3d2e48;  --adi-fill-blank: #14181e;
+        --adi-box-stroke: #4a5260;
+        --adi-panel-bg: #1a2028;  --adi-panel-stroke: #3a424b;
+        --adi-datax-bg: #1f2a3d;  --adi-datax-stroke: #3a4960;
+        --adi-text-strong: #e5e5e5; --adi-text-muted: #aaaaaa;
+        --adi-arrow: #6a7484;      --adi-accent: #7da3c4;
+      }
+    }
+    body.dark svg.adi-figure {
+      --adi-fill-info: #2a3a52; --adi-fill-drv: #243246;
+      --adi-fill-mcu: #4d402a;  --adi-fill-hw: #4d3525;
+      --adi-fill-app: #3d2e48;  --adi-fill-blank: #14181e;
+      --adi-box-stroke: #4a5260;
+      --adi-panel-bg: #1a2028;  --adi-panel-stroke: #3a424b;
+      --adi-datax-bg: #1f2a3d;  --adi-datax-stroke: #3a4960;
+      --adi-text-strong: #e5e5e5; --adi-text-muted: #aaaaaa;
+      --adi-arrow: #6a7484;      --adi-accent: #7da3c4;
+    }
+    svg.adi-figure .adi-panel { fill: var(--adi-panel-bg); stroke: var(--adi-panel-stroke); stroke-width: 1.25; }
+    svg.adi-figure .adi-title { font: 600 18px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .adi-subtitle { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .adi-section-label { font: 600 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); letter-spacing: 0.04em; }
+    svg.adi-figure .box { stroke: var(--adi-box-stroke); stroke-width: 1.25; }
+    svg.adi-figure .box-text { font: 600 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .box-desc { font: 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .arrow { stroke: var(--adi-arrow); stroke-width: 1.5; fill: none; }
+    svg.adi-figure .arrowhead-fill { fill: var(--adi-arrow); }
+    svg.adi-figure .arrow-label { font: italic 10px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .note-text { font: italic 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .accent-text { fill: var(--adi-accent); }
+  </style>
+
+  <defs>
+    <marker id="pf-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrowhead-fill"/>
+    </marker>
+  </defs>
+
+  <rect x="10" y="10" width="1080" height="480" rx="14" class="adi-panel"/>
+
+  <text x="550" y="38" class="adi-title" text-anchor="middle">PlutoSDR fastlock hopping architecture</text>
+  <text x="550" y="58" class="adi-subtitle" text-anchor="middle">Tick gpio_out[3:1] → AD9363 CTRL_IN[3:1] → pre-stored RX/TX LO profile</text>
+
+  <!-- Column 1: Host -->
+  <text x="155" y="92" class="adi-section-label" text-anchor="middle">HOST</text>
+  <rect x="30" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="155" y="130" class="box-text" text-anchor="middle">configure_ad9361_fastlock_gpio.py</text>
+  <text x="155" y="148" class="box-desc" text-anchor="middle">saves 8 RX + 8 TX profiles</text>
+  <text x="155" y="164" class="box-desc" text-anchor="middle">sets 0x25A/0x29A pin select</text>
+
+  <rect x="30" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="155" y="245" class="box-text" text-anchor="middle">ad9361_fastlock_hop_poc.py</text>
+  <text x="155" y="263" class="box-desc" text-anchor="middle">submits N timed GPIO_WRITE</text>
+  <text x="155" y="279" class="box-desc" text-anchor="middle">descriptors via pylibiio</text>
+
+  <!-- Column 2: Pluto Linux -->
+  <text x="415" y="92" class="adi-section-label" text-anchor="middle">PLUTO LINUX (ARMv7)</text>
+  <rect x="290" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="415" y="130" class="box-text" text-anchor="middle">ad9361-phy driver</text>
+  <text x="415" y="148" class="box-desc" text-anchor="middle">fastlock_store / fastlock_recall</text>
+  <text x="415" y="164" class="box-desc" text-anchor="middle">+ debugfs direct_reg_access</text>
+
+  <rect x="290" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="415" y="245" class="box-text" text-anchor="middle">Tick IIO driver</text>
+  <text x="415" y="263" class="box-desc" text-anchor="middle">command_descriptor sysfs</text>
+  <text x="415" y="279" class="box-desc" text-anchor="middle">+ completion read-back</text>
+
+  <!-- Column 3: PL Fabric (Z7010) -->
+  <text x="675" y="92" class="adi-section-label" text-anchor="middle">PL FABRIC (Z7010)</text>
+  <rect x="550" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-blank)"/>
+  <text x="675" y="130" class="box-text" text-anchor="middle">axi_quad_spi (chip control)</text>
+  <text x="675" y="148" class="box-desc" text-anchor="middle">carries pre-prog writes —</text>
+  <text x="675" y="164" class="box-desc" text-anchor="middle">not in the timing path</text>
+
+  <rect x="550" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-mcu)"/>
+  <text x="675" y="245" class="box-text" text-anchor="middle">axi_timed_command_scheduler</text>
+  <text x="675" y="263" class="box-desc" text-anchor="middle">gpio_out[31:0] · 64-bit time</text>
+  <text x="675" y="279" class="box-desc" text-anchor="middle">in-order timestamp dispatch</text>
+
+  <rect x="550" y="320" width="250" height="68" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="675" y="343" class="box-text" text-anchor="middle">xlslice [3:0]</text>
+  <text x="675" y="361" class="box-desc" text-anchor="middle">CTRL_IN_MASK · routed</text>
+  <text x="675" y="377" class="box-desc" text-anchor="middle">to FPGA package pins</text>
+
+  <!-- Column 4: AD9363 chip -->
+  <text x="935" y="92" class="adi-section-label" text-anchor="middle">AD9363 (chip)</text>
+  <rect x="810" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-app)"/>
+  <text x="935" y="130" class="box-text" text-anchor="middle">Fastlock profile bank</text>
+  <text x="935" y="148" class="box-desc" text-anchor="middle">8 saved RX PLL states</text>
+  <text x="935" y="164" class="box-desc" text-anchor="middle">8 saved TX PLL states</text>
+
+  <rect x="810" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-app)"/>
+  <text x="935" y="245" class="box-text" text-anchor="middle">CTRL_IN[3:1] profile select</text>
+  <text x="935" y="263" class="box-desc" text-anchor="middle">profile index = pin value</text>
+  <text x="935" y="279" class="box-desc" text-anchor="middle">latched at sample edge</text>
+
+  <rect x="810" y="320" width="250" height="68" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="935" y="343" class="box-text" text-anchor="middle">RF output (TX) / RX path</text>
+  <text x="935" y="361" class="box-desc" text-anchor="middle">tone follows whichever</text>
+  <text x="935" y="377" class="box-desc" text-anchor="middle">PLL profile is active</text>
+
+  <!-- Inter-column arrows -->
+  <line x1="280" y1="144" x2="290" y2="144" class="arrow" marker-end="url(#pf-arrow)"/>
+  <line x1="540" y1="144" x2="550" y2="144" class="arrow" marker-end="url(#pf-arrow)"/>
+  <line x1="800" y1="144" x2="810" y2="144" class="arrow" marker-end="url(#pf-arrow)"/>
+
+  <line x1="280" y1="259" x2="290" y2="259" class="arrow" marker-end="url(#pf-arrow)"/>
+  <line x1="540" y1="259" x2="550" y2="259" class="arrow" marker-end="url(#pf-arrow)"/>
+
+  <line x1="675" y1="298" x2="675" y2="320" class="arrow" marker-end="url(#pf-arrow)"/>
+  <line x1="800" y1="354" x2="810" y2="259" class="arrow" marker-end="url(#pf-arrow)"/>
+
+  <line x1="935" y1="298" x2="935" y2="320" class="arrow" marker-end="url(#pf-arrow)"/>
+  <line x1="935" y1="183" x2="935" y2="220" class="arrow" marker-end="url(#pf-arrow)" stroke-dasharray="3,3"/>
+
+  <!-- Footer note -->
+  <text x="550" y="440" class="note-text" text-anchor="middle">
+    Top row is one-time fastlock profile setup (SPI, ~ms latency). Middle/bottom rows are the per-hop fast path —
+  </text>
+  <text x="550" y="456" class="note-text" text-anchor="middle">
+    bounded by AD9363 PLL settling on a fastlock recall (~10-20 µs), not Linux scheduling jitter.
+  </text>
+</svg>
+<p>The five-block flow:</p>
+<ol class="arabic simple">
+<li><p><strong>Host</strong> — runs <code class="docutils literal notranslate"><span class="pre">configure_ad9361_fastlock_gpio.py</span></code> once to save
+profiles 0..N-1 (<code class="docutils literal notranslate"><span class="pre">fastlock_store</span></code>), recall profile 0 to enter fast
+lock mode, and set Profile Pin Select (AD9361 regs <code class="docutils literal notranslate"><span class="pre">0x25A</span></code> / <code class="docutils literal notranslate"><span class="pre">0x29A</span></code>
+D1, with Mode Enable D0). Then runs
+<code class="docutils literal notranslate"><span class="pre">ad9361_fastlock_hop_poc.py</span></code> to submit a burst of Tick
+<code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> descriptors.</p></li>
+<li><p><strong>PlutoSDR Linux</strong> — <code class="docutils literal notranslate"><span class="pre">ad9361-phy</span></code> driver carries the SPI traffic
+for the one-time setup; <code class="docutils literal notranslate"><span class="pre">axi-timed-command-scheduler</span></code> IIO driver
+accepts the descriptor stream and reads completions.</p></li>
+<li><p><strong>PL fabric (Z7010)</strong> — Tick IP holds the 64-bit device-time
+counter and FIFO. <code class="docutils literal notranslate"><span class="pre">gpio_out[3:0]</span></code> is sliced off and exported as
+<code class="docutils literal notranslate"><span class="pre">tick_ctrl_in[3:0]</span></code>.</p></li>
+<li><p><strong>Board routing</strong> — <code class="docutils literal notranslate"><span class="pre">tick_pluto_ctrl_in_pins.xdc</span></code> (placeholder
+shipped) constrains the four FPGA pins to whichever package pins
+your board uses to reach AD9363 chip pins A8/A9/B6/B7.</p></li>
+<li><p><strong>AD9363 chip</strong> — fastlock pin-recall logic decodes
+<code class="docutils literal notranslate"><span class="pre">CTRL_IN[3:1]</span></code> and loads the matching profile.</p></li>
+</ol>
+</section>
+<section id="one-time-setup">
+<h2>One-time setup<a class="headerlink" href="#one-time-setup" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># (1) Build the bitstream (see prepare script note below)</span>
+python3<span class="w"> </span>scripts/prepare_adi_hdl_pluto.py<span class="w"> </span>/path/to/adi-hdl
+<span class="nb">cd</span><span class="w"> </span>/path/to/adi-hdl/projects/pluto
+<span class="c1"># Edit tick_pluto_ctrl_in_pins.xdc with your board's pin numbers,</span>
+<span class="c1"># then build with the standard Pluto Make flow:</span>
+make
+
+<span class="c1"># (2) Cross-compile the Tick kernel module against the plutosdr-fw kernel</span>
+<span class="c1">#   (see kernel/dts/zynq-pluto-tick-scheduler.README.md)</span>
+
+<span class="c1"># (3) Boot Pluto with the new bitstream + module + DT overlay</span>
+</pre></div>
+</div>
+</section>
+<section id="per-run">
+<h2>Per-run<a class="headerlink" href="#per-run" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:192.168.2.1
+<span class="nb">export</span><span class="w"> </span><span class="nv">TICK_PLUTO_SSH</span><span class="o">=</span>root@192.168.2.1
+
+<span class="c1"># Pre-program four RX profiles centred 5 MHz apart.</span>
+python3<span class="w"> </span>examples/configure_ad9361_fastlock_gpio.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--rx-freqs<span class="w"> </span>915e6,920e6,925e6,930e6
+
+<span class="c1"># Fire the hop sequence: profiles 0..3 at +3/+4/+5/+6 ms from now.</span>
+python3<span class="w"> </span>examples/ad9361_fastlock_hop_poc.py
+</pre></div>
+</div>
+<p>Expected output (matching the AD9081 PoC format):</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>scheduler tick rate: 100.0 MHz, queue depth: 16
+t0 (current_time_ticks) = 4123456
+   seq      +ms            tick   profile       value
+  0xb000    3.000        4423456         0  0x00000000
+  0xb001    4.000        4523456         1  0x00000001
+  0xb002    5.000        4623456         2  0x00000002
+  0xb003    6.000        4723456         3  0x00000003
+submitting fastlock hop sequence...
+sleeping 6.50s for sequence to fire...
+reading completions...
+  hop 0xb000 profile=0 status=EXECUTED      executed=4423456 skew=+0 ticks (+0.000 us)
+  hop 0xb001 profile=1 status=EXECUTED      executed=4523456 skew=+0 ticks (+0.000 us)
+  hop 0xb002 profile=2 status=EXECUTED      executed=4623456 skew=+0 ticks (+0.000 us)
+  hop 0xb003 profile=3 status=EXECUTED      executed=4723456 skew=+0 ticks (+0.000 us)
+</pre></div>
+</div>
+</section>
+<section id="observability">
+<h2>Observability<a class="headerlink" href="#observability" title="Link to this heading"></a></h2>
+<p>To confirm the hop actually moved the converter’s tone, point an
+external receiver (or another SDR) at the Pluto’s TX port and capture
+a long buffer spanning the hop window. The
+<code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_waterfall.py</span></code> STFT pipeline is reusable as
+long as you point <code class="docutils literal notranslate"><span class="pre">TICK_IIO_URI</span></code> at the Pluto and override
+<code class="docutils literal notranslate"><span class="pre">--rx-device</span> <span class="pre">cf-ad9361-lpc</span></code> (or whichever name shows up in
+<code class="docutils literal notranslate"><span class="pre">iio_info</span></code>).</p>
+<p>Without external instrumentation the visible signals are:</p>
+<ul class="simple">
+<li><p>Tick <code class="docutils literal notranslate"><span class="pre">completion_status</span></code> per descriptor — proves the timed write
+fired at the requested device-tick (<code class="docutils literal notranslate"><span class="pre">skew=+0</span></code> on a healthy
+bitstream).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">iio_attr</span> <span class="pre">-d</span> <span class="pre">ad9361-phy</span> <span class="pre">fastlock_recall</span></code> round-trip — confirms the
+chip accepted the profile save / recall sequence.</p></li>
+<li><p>A logic analyser on the four <code class="docutils literal notranslate"><span class="pre">tick_ctrl_in</span></code> package pins — proves
+the 4-bit code reached the AD9363 input edge.</p></li>
+</ul>
+</section>
+<section id="caveats">
+<h2>Caveats<a class="headerlink" href="#caveats" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>The standard ADALM-PLUTO board does <strong>not</strong> route AD9363 CTRL_IN
+pins to FPGA package pins by default. The placeholder
+<code class="docutils literal notranslate"><span class="pre">tick_pluto_ctrl_in_pins.xdc</span></code> documents this; usable pins depend on
+board rework, a custom carrier, or a rev with the pins bonded out.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code> is parametrised at 100 MHz for the Pluto build
+(matching the AD9081/ZCU102 build) because the Z7010 fabric runs
+the AXI-Lite domain at 100 MHz. Adjust the integration TCL
+parameter and the DT <code class="docutils literal notranslate"><span class="pre">adi,time-tick-hz</span></code> together if you re-clock —
+and verify with <a class="reference internal" href="example-timebase-calibration.html"><span class="doc">Timebase Calibration on Real Hardware</span></a>; a wrong value
+scales every timed offset silently.</p></li>
+<li><p>The fastlock profile bank is per-direction: 8 RX profiles + 8 TX
+profiles, so the 4-bit CTRL_IN code can address up to 16 unique
+configurations (RX-only or TX-only). For simultaneous RX+TX hopping
+on different schedules, use two distinct GPIO_WRITE descriptor
+streams targeting different bits within <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> and wire them to
+separate CTRL_IN groups.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="nco-hop-poc.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">AD9081 NCO Hopping via Timed GPIO (PoC)</a>
+    <a href="adrv9009-zc706-hop.html" title="Next document (Alt+Shift+RightArrow)" class="next">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

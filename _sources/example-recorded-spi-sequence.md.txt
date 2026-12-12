@@ -1,0 +1,103 @@
+# Recording an Existing Driver’s SPI Sequence
+
+A device driver already knows its SPI framing: chip-select, the command/address
+prefix, byte order, and how one logical write may become multiple physical
+transfers. Tick’s recording API preserves that existing knowledge, then turns
+its successful wire writes into an ordered timed sequence.
+
+Run the hardware-free example from the repository root:
+
+```bash
+python3 examples/record_spi_sequence.py
+```
+
+It prints:
+
+```text
+Recorded and replayed: transfers=2 launch_ticks=[1200, 1300] completion_seq=201 completion_tick=1300
+```
+
+## What can be captured
+
+The preferred integration point is the driver’s *raw transfer boundary*, after
+it has packed a transaction and immediately before it sends it to the SPI
+controller. Wrap that callback with `SpiSequenceRecorder.wrap_transfer()`:
+
+```python
+from tick import SpiSequenceRecorder, SpiTransfer
+
+recorder = SpiSequenceRecorder()
+recorded_transfer = recorder.wrap_transfer(existing_driver.transfer)
+existing_driver.initialize(recorded_transfer)
+
+captured = recorder.sequence
+```
+
+The wrapper calls the existing driver first. It appends a `SpiTransfer` only if
+the driver call returns successfully; failed I/O is not accidentally replayed.
+A `SpiTransfer` contains exactly the information the current Tick SPI engine
+can replay: `chip_select`, `tx_word`, `bit_count`, and
+`half_period_ticks`.
+
+### Register-level driver adapters
+
+Some APIs, including Linux IIO/debugfs register helpers, expose only
+`write(register, value)`. They do **not** provide a portable on-wire SPI word:
+the device-specific driver owns address width, read/write bits, byte order, and
+possible transfer splitting. Provide that established device codec as an
+encoder instead of guessing it:
+
+```python
+recorder = SpiSequenceRecorder()
+recorded_write = recorder.wrap_register_write(
+    existing_driver.write_register,
+    encode_write=existing_driver.encode_spi_write,
+)
+existing_driver.configure(recorded_write)
+```
+
+`encode_spi_write(register, value)` may return either one `SpiTransfer` or a
+sequence of them. A word wider than the current 32-bit Tick engine must be
+represented as multiple transfers. The existing AD9081 FFH configurator accepts
+the same injected `write_register` callback, so callers can capture its actual
+register-write order without changing its configuration flow.
+
+The generic Linux SPI interfaces do not expose another driver’s TX buffer as a
+stable user-space API. For an unmodified black-box kernel driver, add this small
+write-boundary hook, use a kernel instrumentation path, or capture MOSI/CS/SCLK
+with a logic analyzer. Do not infer raw words from debugfs register addresses.
+
+## Scheduling a captured sequence
+
+```python
+from tick.hdl_model import AxiTimedCommandSchedulerModel
+
+model = AxiTimedCommandSchedulerModel(queue_depth=16)
+model.write_time(1_000)
+captured.schedule(
+    model.push_spi,
+    sequence_id=200,
+    start_timestamp=1_200,
+    inter_transfer_idle_ticks=4,
+)
+```
+
+Each transfer starts only after the prior mode-0 transaction has released chip
+select: `2 * bit_count * half_period_ticks + inter_transfer_idle_ticks`. This
+prevents overlapping launches on Tick’s one FPGA-local serializer.
+
+Tick has a one-entry completion window. A reported descriptor stops later
+reported descriptors until its completion is acknowledged, so `schedule()`
+requests a completion only for the **final** transaction by default. That final
+record proves all preceding descriptors launched in order. The last SPI wires
+become idle after its own `2 * bit_count * half_period_ticks` duration; a
+completion is a launch timestamp, not an electrical-end timestamp.
+
+## Boundaries
+
+Recording and replaying is not atomic with the original driver run: the
+recorder captures a configuration sequence first, and a later Tick run replays
+it at chosen device ticks. Verify the device state after the original driver
+initialization and after the replay on the target hardware. The current SPI RTL
+supports mode-0, MSB-first **writes** only; MISO/readback, non-mode-0 devices,
+and writes wider than 32 bits need RTL support before they can be replayed.

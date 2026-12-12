@@ -1,0 +1,163 @@
+# ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on `tron`)
+
+This how-to mirrors the AD9081 [NCO hop PoC](nco-hop-poc.md) and the
+[PlutoSDR fastlock hop](pluto-fastlock-hop.md) for the **ADRV9009-ZU11EG**
+(dual Talise) on the **ADRV2CRR-FMC** carrier — the board on labgrid
+place `tron`. The Tick HDL IP is dropped into the standard
+`projects/adrv9009zu11eg/adrv2crr_fmc` reference design via
+`hdl/projects/adrv9009zu11eg/tick_adrv9009zu11eg_adrv2crr_fmc.tcl`;
+its `gpio_out` low bits are sliced out as `tick_fhm_gpio` so a
+hard-timed edge can drive the Talise **frequency hopping mode (FHM)**
+trigger.
+
+```{note}
+**Validated end-to-end on `tron` (2026-08-04).** With the `--fhm-pins`
+bitstream, `examples/adrv9009_fhm_hop_demo.py` drove 5/5 timed hops:
+every Tick edge executed with **0-tick skew** and the Talise RF PLL
+read back **exactly** the staged frequency (+0 Hz), with the no-edge
+control confirming the GPIO edge is what commits each hop. The trigger
+route is an internal rewire of the Talise A `TAL_GPIO_0` SOM net
+(`adrv9009_gpio_00_a`) — opt-in via
+`prepare_adi_hdl_adrv9009.py --fhm-pins` (or `TICK_FHM_PINS=1`); the
+default build leaves the stock EMIO path intact. Scheduler bring-up
+for this board is covered in {doc}`adrv9009-zu11eg-bringup`.
+```
+
+## Why FHM + Tick?
+
+The ADRV9009 (Talise) supports a hardware **Frequency Hopping Mode**.
+Its trigger is a GPIO pin: from the Talise API and the ADI Linux driver,
+`TAL_FHM_GPIO_MODE` selects GPIO trigger mode, and *a low-to-high pulse
+on the mapped Talise ARM GPIO pin (`TAL_GPIO_0..15`) triggers a
+frequency hop* (`taliseFhmConfig_t.fhmGpioPin`,
+`TALISE_setFhmConfig`). Software configures the hop frequency
+bounds and enables FHM through the driver's
+`frequency_hopping_mode_enable` / `frequency_hopping_mode` attributes;
+the *edge* is what commits each hop.
+
+A software-driven edge carries Linux scheduling and libiio round-trip
+jitter. Tick moves the edge into the FPGA: schedule a `GPIO_WRITE` for a
+future device tick, the IP drives the routed pin low-to-high on that
+exact tick, and the Talise hops with FPGA-cycle timing precision — the
+same value proposition as the AD9081 FFH and AD9361 fastlock paths,
+against the Talise FHM mechanism.
+
+## Hardware wiring
+
+```{mermaid}
+flowchart LR
+    Tick["Tick gpio_out[0]"] --> Slice["tick_fhm_gpio[0]<br/>(BD xlslice)"]
+    Slice --> Net["adrv9009_gpio_00_a<br/>(SOM net, stock XDC pin)"]
+    Net --> TalGPIO["Talise A ARM GPIO 0<br/>(TAL_GPIO_0)"]
+    TalGPIO --> FHM["Talise FHM trigger<br/>(low-to-high = hop)"]
+```
+
+The trigger route is **internal to the SOM design** — no carrier rework,
+no new package pins. Three things must agree for the edge to reach the
+Talise FHM engine:
+
+1. **HDL** — the integration TCL slices `gpio_out[3:0]` into the
+   `tick_fhm_gpio` BD port; with `--fhm-pins` the prepare script rewires
+   `adrv9009_gpio_00_a` (Talise A `TAL_GPIO_0`, EMIO gpio bit 32) out of
+   the main IOBUF and drives it from `tick_fhm_gpio[0]`. The pin keeps
+   its stock SOM constraint.
+2. **Driver FHM config** — the adrv9009 node's
+   `adi,fhm-config-fhm-gpio-pin` must name the same Talise ARM GPIO.
+   The 2023_r2_p1 driver **defaults** already match this route:
+   `fhmGpioPin` defaults to 0 (`TAL_GPIO_0`) and
+   `adi,fhm-mode-fhm-trigger-mode` defaults to 0 = `TAL_FHM_GPIO_MODE`,
+   so the stock devicetree needs no change.
+3. **Runtime** — write `frequency_hopping_mode_enable = 1` on the
+   adrv9009-phy TRX-LO channel (this calls `TALISE_setFhmConfig` +
+   `TALISE_setFhmMode`), set the next hop frequency via
+   `frequency_hopping_mode`, then let Tick drive the low→high edge.
+
+## Address map and interrupt
+
+The integration TCL places the scheduler at block-design address
+`0x46000000` (clearly free above `axi_sysid_0`). On this ZynqMP design
+the PL→PS aperture offset is **+0x40000000** — verified from the carrier
+devicetree, where `i2s_tx_dma` (block-design `0x41001000`) appears as
+`dma@81001000` and `axi_i2s_adi` (`0x42000000`) as `@82000000`. So the
+driver sees the IP at **PS-physical `0x86000000`**, which is the `reg`
+the [Tick devicetree fragment](../kernel/dts/zynqmp-adrv9009zu11eg-tick-scheduler.dtsi)
+uses.
+
+The completion interrupt is on **ps-15**. Note this differs from the
+AD9081/ZCU102 and Pluto integrations (ps-14): on the ADRV2CRR-FMC
+carrier ps-14 is already taken by `axi_fan_control_0`.
+
+## Build
+
+```bash
+# (1) Patch an ADI hdl_2026_r1 checkout with the FHM trigger wired
+#     (internal TAL_GPIO_0 rewire — no XDC editing needed) and build,
+#     e.g. remotely on the Vivado 2025.1 host:
+TICK_FHM_PINS=1 scripts/build_adi_hdl_tick_remote.sh \
+  --adi-hdl-checkout /path/to/adi-hdl \
+  --build-script scripts/build_adi_hdl_tick_adrv9009zu11eg.sh
+# (equivalently: python3 scripts/prepare_adi_hdl_adrv9009.py --fhm-pins … && make)
+
+# (2) Cross-compile the Tick kernel module (same ARMv8 / ADI Linux 2023_r2
+#     tree as the ZCU102/AD9081 target — see the DT README).
+
+# (3) Boot tron with the new bitstream + module + the Tick DT fragment.
+```
+
+## Verifying the scheduler
+
+Independent of FHM, the Tick scheduler is fully exercisable on `tron` as
+the generic timed-command primitive once the module is loaded — the same
+attribute surface and the same timing-characterization examples used on
+the AD9081 target apply:
+
+```bash
+iio_attr -d axi-timed-command-scheduler time_tick_hz          # expect 100000000
+TICK_IIO_URI=ip:<tron-host> python3 examples/timebase_calibration_plot.py
+TICK_IIO_URI=ip:<tron-host> python3 examples/timed_gpio_staircase_plot.py
+TICK_IIO_URI=ip:<tron-host> python3 examples/scheduling_horizon_plot.py
+```
+
+Those verify the device-time counter, timed GPIO execution, and the
+scheduling horizon on the ADRV9009 board without needing the FHM
+routing — a useful first bring-up step before wiring the trigger pin.
+
+## Verifying the hop
+
+With the `--fhm-pins` bitstream loaded,
+`examples/adrv9009_fhm_hop_demo.py` runs the closed-loop check: it
+enables FHM, arms each hop frequency via `frequency_hopping_mode`,
+schedules the Tick rising edge (plus a falling edge to re-arm), and
+reads the **actual RF PLL frequency** back from the Talise ARM
+(`TALISE_getFhmRfPllFrequency`) — a match proves the timed edge reached
+the FHM engine. A negative control arms a hop without an edge and
+requires the PLL to stay put.
+
+```bash
+TICK_IIO_URI=ip:<tron-board> python3 examples/adrv9009_fhm_hop_demo.py
+```
+
+## Caveats
+
+* **The FHM engine is a one-stage pipeline.** Each GPIO edge swaps the
+  RF PLL to the frequency staged by the *previous*
+  `frequency_hopping_mode` arm (the first edge lands on
+  `adi,fhm-mode-fhm-init-frequency_hz`, default 2450 MHz), then the
+  ARM stages your latest armed value for the next edge. Plan hop
+  schedules one edge ahead — the demo models exactly this, and treating
+  the hop as immediate reads back a one-behind sequence.
+* **Dual Talise.** The ADRV9009-ZU11EG carries two Talise devices; FHM
+  and its trigger pin are per-device. Route and configure the trigger
+  for whichever device (or both, on separate `tick_fhm_gpio` bits) you
+  intend to hop.
+* `TIME_TICK_HZ` is 100 MHz (sys_cpu_clk), matching the other ZynqMP
+  builds; verify with [`example-timebase-calibration`](example-timebase-calibration.md)
+  after bring-up.
+
+## Related pages
+
+* {doc}`nco-hop-poc` — the validated AD9081/ZCU102 hopping reference.
+* {doc}`pluto-fastlock-hop` — the AD9361 fastlock analogue.
+* {doc}`hdl-axi-timed-command-scheduler` — the IP the integration drops in.
+* {doc}`mini2-hardware-runbook` — the labgrid deployment pattern this
+  board's bring-up will follow.

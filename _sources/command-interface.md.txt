@@ -1,0 +1,345 @@
+# Command Interface
+
+## Descriptor Format
+
+All multi-byte fields are little-endian. Version the descriptor from the start
+so later prototypes can add payload words without breaking old clients.
+
+```c
+#define TICK_CMD_DESC_VERSION 1u
+#define TICK_CMD_ARG_WORDS    4u
+
+struct tick_cmd_desc {
+    uint16_t version;
+    uint16_t size_bytes;
+    uint16_t command_id;
+    uint16_t target_id;
+    uint64_t timestamp_ticks;
+    uint32_t flags;
+    uint32_t sequence_id;
+    uint32_t args[TICK_CMD_ARG_WORDS];
+    uint32_t reserved[2];
+};
+```
+
+The descriptor size is 48 bytes with four 32-bit argument words. The trailing
+`reserved[2]` words are part of the fixed 48-byte layout and must be written as
+zero; they are staged at register offsets `0x0a8`/`0x0ac` but are not carried
+into the command queue by the current HDL prototype.
+
+## Flags
+
+| Flag | Value | Meaning |
+|---|---:|---|
+| `TICK_CMD_F_REPORT_COMPLETION` | `0x00000001` | Emit a completion record |
+| `TICK_CMD_F_LATE_DROP` | `0x00000002` | Drop if timestamp is already past |
+| `TICK_CMD_F_LATE_EXECUTE_NOW` | `0x00000004` | Execute immediately if late |
+| `TICK_CMD_F_REPEAT` | `0x00000008` | Repeat using `args[2]` as count and `args[3]` as period ticks |
+
+Late policy is invalid if both `LATE_DROP` and `LATE_EXECUTE_NOW` are set.
+Unknown flag bits are rejected with `TICK_STATUS_BAD_DESCRIPTOR`.
+If neither is set, the driver should apply the device default and report that
+policy in the completion record.
+
+### Repeating tasks
+
+With `TICK_CMD_F_REPEAT`, `timestamp_ticks` is occurrence zero, `args[2]` is
+the total occurrence count (`0` means indefinite), and `args[3]` is a nonzero
+period in scheduler ticks. A zero period is `TICK_STATUS_BAD_DESCRIPTOR`.
+The command, target, target-specific `args[0:1]`, flags, and `sequence_id` stay
+constant. Each completion uses the occurrence's requested timestamp and puts
+its zero-based occurrence index modulo 2^32 in `detail`.
+
+A repeat owns one queue slot for its full lifetime. Finite repeats release it
+after the requested count; indefinite repeats stop on queue flush or reset.
+`REPORT_COMPLETION` emits one record per occurrence, so the one-entry completion
+window backpressures a reported series until software acknowledges each record.
+
+Lateness is evaluated when every occurrence actually dispatches, including a
+command held behind an unacknowledged completion. `LATE_EXECUTE_NOW` executes
+once at that dispatch tick; `LATE_DROP` (or no explicit late flag) drops that
+occurrence. The completion reports `LATE_EXECUTED` and the actual dispatch tick
+for the former, or `LATE_DROPPED` with an executed timestamp of zero for the
+latter. Both consume one finite count and schedule the next occurrence at
+`current_time_ticks + period`, deliberately rebasing instead of producing an
+unbounded catch-up burst. If adding the period would overflow 64-bit device
+time, the occurrence returns `TICK_STATUS_REPEAT_OVERFLOW` and the series ends.
+
+## Command IDs
+
+| ID | Name | Timing Class | Payload |
+|---:|---|---|---|
+| `0x0001` | `GPIO_WRITE` | Hard-timed | `args[0] = mask`, `args[1] = value` |
+| `0x0002` | `MARKER_PULSE` | Hard-timed | `args[0] = marker_id`, `args[1] = width_ticks` |
+| `0x0003` | `STREAM_GATE` | Hard-timed | `args[0] = gate_id`, `args[1] = 0/1` |
+| `0x0004` | `TDD_SYNC` | Hard-timed or pre-staged | `args[0] = tdd_instance`, `args[1] = mode` |
+| `0x0005` | `DDS_TX_GATE` | Hard-timed | `args[0] = channel_mask`, `args[1] = 0/1` |
+| `0x0006` | `CAPTURE_ARM` | Hard-timed | `args[0] = gate_index`, `args[1] = pulse_width_ticks` |
+| `0x0007` | `TRANSMIT_ARM` | Hard-timed | `args[0] = gate_index`, `args[1] = pulse_width_ticks` |
+| `0x0008` | `SPI_TRANSFER` | Hard-timed launch | `args[0] = tx_word`, `args[1] = SPI control word` |
+| `0x1000` | `AD9081_PROFILE_TRIGGER` | Pre-staged | `args[0] = profile_id`, remaining target-specific |
+| `0x2000` | `SOFTWARE_CONTROL_NOTIFY` | Software-timed | Host/driver-defined |
+
+IDs below `0x1000` are reserved for FPGA-local hard-timed actions. IDs from
+`0x1000` through `0x1fff` are pre-staged converter or control-plane actions.
+IDs at `0x2000` and above are software-timed experiments and must not be
+advertised as hard deterministic.
+
+## Capability Bits
+
+The `capability_bitmap` status attribute reports implemented HDL features:
+
+| Bit | Name | Value | Meaning |
+|---:|---|---:|---|
+| 0 | `TICK_CAP_GPIO_TARGET` | `0x00000001` | GPIO hard-timed target is implemented |
+| 1 | `TICK_CAP_PPS_EPOCH` | `0x00000002` | PPS epoch arm/load registers are implemented |
+| 2 | `TICK_CAP_MARKER_TARGET` | `0x00000004` | Marker pulse hard-timed target is implemented |
+| 3 | `TICK_CAP_STREAM_GATE_TARGET` | `0x00000008` | Stream gate hard-timed target is implemented |
+| 4 | `TICK_CAP_AXI_TDD_TARGET` | `0x00000010` | AXI TDD sync/start hard-timed target is implemented |
+| 5 | `TICK_CAP_ARM_RELEASE_TARGET` | `0x00000020` | Capture/transmit arm-release one-shot pulse target is implemented |
+| 6 | `TICK_CAP_STREAM_TIMESTAMP` | `0x00000040` | In-band capture timestamp header tagger is present in the datapath |
+| 7 | `TICK_CAP_REPEAT` | `0x00000080` | Retained-slot finite and indefinite repeats are implemented |
+| 8 | `TICK_CAP_SPI_TARGET` | `0x00000100` | FPGA-local mode-0 SPI transfer launch is implemented |
+
+## PPS Status
+
+`pps_present` is live, not historical: it is `1` from a synchronized PPS edge
+until no further edge arrives for 1.5 scheduler seconds by default. A board may
+set the `PPS_PRESENT_TICKS` HDL parameter to a different timeout. `pps_seen` is
+the separate sticky diagnostic that records whether any edge has ever arrived
+since reset. `time_aligned` means the most recent armed epoch load completed;
+it does not assert that PPS is currently present.
+
+## Target IDs
+
+Target IDs are board-design-specific. Reserve the high byte for target family:
+
+| Family | Range | Examples |
+|---|---:|---|
+| GPIO | `0x0000`-`0x00ff` | PL GPIO bank, test pin |
+| Marker | `0x0100`-`0x01ff` | capture marker, interrupt marker |
+| Stream gate | `0x0200`-`0x02ff` | RX gate, TX gate |
+| AXI TDD | `0x0300`-`0x03ff` | AXI TDD instance |
+| DDS/TX | `0x0400`-`0x04ff` | DDS channel or TX enable |
+| Capture | `0x0500`-`0x05ff` | RX data-offload arm-release |
+| Transmit | `0x0600`-`0x06ff` | TX data-offload arm-release |
+| SPI | `0x0700`-`0x07ff` | FPGA-local SPI controller instance |
+| AD9081/control | `0x1000`-`0x1fff` | pre-staged profile or offload target |
+
+## Timed SPI Transactions
+
+`SPI_TRANSFER` launches a mode-0 (CPOL=0, CPHA=0), MSB-first write on the
+selected FPGA-local SPI controller at the descriptor timestamp. The completion
+records the **launch** tick; the serializer then drives the entire transaction
+without software involvement. `args[0]` is the 32-bit transmit word. `args[1]`
+packs `chip_select` in bits 7:0 (0-7, active low), `bit_count` in bits 15:8
+(1-32), and `half_period_ticks` in bits 31:16 (nonzero). Bits above
+`bit_count` in `tx_word` are ignored.
+
+The repeat fields retain their global definition: `args[2]` is repeat count and
+`args[3]` is repeat period. Hosts must schedule transfers far enough apart that
+the previous transaction has returned CS and SCLK to idle; a descriptor's
+completion means the hard-timed launch was accepted, not that serialization has
+finished.
+
+## Timed Capture and Transmission
+
+`CAPTURE_ARM` and `TRANSMIT_ARM` schedule the *release* of a buffer that the host
+has already armed. They do not program a DMA transfer: on the AD9081 designs
+`axi_dmac` has no trigger input at all (`s_axis_xfer_req` and `m_axis_xfer_req`
+are status outputs, and the AXI-Stream DMA flavour has no `fifo_wr_sync`). The
+only arm-release primitive in the datapath is the `sync_ext` input on the ADI
+`data_offload` blocks. So the division of labour is:
+
+1. The host creates the RX or TX buffer through libiio. The data-offload state
+   machine parks in its sync state instead of transferring.
+2. A scheduled `CAPTURE_ARM` or `TRANSMIT_ARM` descriptor pulses the
+   corresponding gate line, and the offload proceeds on that exact tick.
+
+Board-design convention on ZCU102/AD9081:
+
+| Gate line | Destination |
+|---|---|
+| `stream_gate_en[0]` | `mxfe_rx_data_offload/sync_ext` (capture release) |
+| `stream_gate_en[1]` | `mxfe_tx_data_offload/sync_ext` (transmit release) |
+
+### Why a one-shot pulse rather than a level
+
+`sync_ext` is level-sensitive: the offload leaves its sync state whenever the
+input is high. A latched `STREAM_GATE` would therefore release not just the
+intended burst but every burst after it, silently turning a timed capture into a
+free-running one. `CAPTURE_ARM`/`TRANSMIT_ARM` instead emit a **one-shot pulse of
+counted width**, so exactly one burst is released.
+
+The width matters for correctness, not convenience: `sync_ext` crosses a clock
+domain into the offload's device clock through a two-stage synchronizer, so a
+single-cycle pulse can be missed entirely. `args[1]` sets the width in ticks and
+`args[1] = 0` selects the device default. The HDL floors the value to a
+CDC-safe minimum, so a caller cannot request a width that would be dropped.
+
+`STREAM_GATE` keeps its existing latched-level semantics and remains the
+primitive for gating that should persist.
+
+### Required software setup
+
+The data-offload block must be switched from its reset default of automatic sync
+to hardware sync before any of this takes effect — write `1` (`HARDWARE`) to the
+`sync_config` register at offset `0x104` in the `data_offload` register map.
+Where the kernel is built with `CONFIG_ADI_AXI_DATA_OFFLOAD` this is the
+`sync_config` debugfs attribute or the `adi,sync-config` devicetree property;
+otherwise it is a direct register write. Read the block's magic word at offset
+`0x000c` and require `0x44414f46` before writing, so a wrong base address fails
+loudly instead of corrupting an unrelated register.
+
+## Completion Record
+
+```c
+struct tick_cmd_completion {
+    uint32_t sequence_id;
+    uint16_t command_id;
+    uint16_t target_id;
+    uint64_t requested_timestamp_ticks;
+    uint64_t executed_timestamp_ticks;
+    uint32_t status;
+    uint32_t detail;
+};
+```
+
+Completion wire word order:
+
+| Word | Register offset | Field |
+|---:|---:|---|
+| 0 | `0x100` | `sequence_id` |
+| 1 | `0x104` | `target_id` in bits 31:16, `command_id` in bits 15:0 |
+| 2 | `0x108` | `requested_timestamp_ticks[31:0]` |
+| 3 | `0x10c` | `requested_timestamp_ticks[63:32]` |
+| 4 | `0x110` | `executed_timestamp_ticks[31:0]` |
+| 5 | `0x114` | `executed_timestamp_ticks[63:32]` |
+| 6 | `0x118` | `status` |
+| 7 | `0x11c` | `detail` |
+
+`executed_timestamp_ticks` is zero for non-executed completion statuses.
+
+The completion window has an explicit validity bit: `completion_valid` is `1`
+only while the one pending record can be read. It is bit 16 of
+`QUEUE_STATUS` (`0x060`) and is exposed through the same-named IIO attribute.
+Hosts must check it before interpreting the completion words; sequence ID zero
+is valid and no longer needs to be reserved as an empty-window sentinel.
+
+Completion window pop: software should write `1` to pop the pending completion
+through the `completion_ack` attribute, which maps to register offset `0x120`.
+
+Status values:
+
+| Status | Value | Meaning |
+|---|---:|---|
+| `TICK_STATUS_EXECUTED` | `0` | Command executed |
+| `TICK_STATUS_LATE_EXECUTED` | `1` | Command was late and executed immediately |
+| `TICK_STATUS_LATE_DROPPED` | `2` | Command was late and dropped |
+| `TICK_STATUS_OVERFLOW` | `3` | FIFO full; command not accepted |
+| `TICK_STATUS_UNSUPPORTED` | `4` | Command or target unsupported |
+| `TICK_STATUS_BAD_DESCRIPTOR` | `5` | Version, size, flags, or payload invalid |
+| `TICK_STATUS_REPEAT_OVERFLOW` | `6` | Occurrence handled, but its next timestamp overflowed and the series ended |
+
+The first HDL prototype has a one-entry completion window. `REPORT_COMPLETION`
+gates `EXECUTED` and `LATE_EXECUTED` records: commands without
+`REPORT_COMPLETION` still execute and update their target, but do not create a
+host-visible completion. Rejections, overflows, and late-drop results publish a
+completion record when the window is free so the host can account for
+descriptors that did not execute. A pending reported completion is held until
+software writes `completion_ack`; later reported commands wait behind that
+window, while unreported commands may continue to execute in timestamp order.
+If a reported late execute-now descriptor arrives while a completion is
+pending, it waits in the queue and later reports `TICK_STATUS_LATE_EXECUTED`;
+if the queue is already full, the scheduler increments `late_count` and
+`overflow_count` and drops that descriptor without overwriting the pending
+completion. When a rejection, overflow, or late-drop result cannot publish because the completion window is occupied,
+the pending completion is preserved
+and `overflow_count` records the lost report.
+
+## Capture Tag Registers
+
+The `0x140`–`0x14c` block reports the *capture tag*: the tick at which the most
+recent arm-release, or `STREAM_GATE` assert, actually fired. It reads zero until
+the first such event, which is the behaviour these offsets had while they were
+still reserved.
+
+The value is the scheduled tick, latched at execution — not a sample of a
+free-running counter. Because a capture is scheduled, its start instant is known
+before any data flows, so the tag is exact. A descriptor that executed late
+records the tick it actually fired at, the same rule
+`executed_timestamp_ticks` follows in the completion record.
+
+| Register | Offset | Meaning |
+| --- | --- | --- |
+| `EDGE_CAPTURE_STATUS` | `0x140` | bit 0 unread, bit 1 overrun, bits 7:4 gate id, bits 31:8 capture count. Writing `1` clears bits 1:0 |
+| `EDGE_CAPTURE_TICKS_LO` | `0x144` | captured device-time, low 32 bits |
+| `EDGE_CAPTURE_TICKS_HI` | `0x148` | captured device-time, high 32 bits |
+| `EDGE_CAPTURE_TARGET` | `0x14c` | `target_id` in bits 31:16, `command_id` in bits 15:0 (same field order as completion word 1) |
+
+The *overrun* bit reports that a second capture latched before software read the
+first, so a capture happened that the host never saw. There is deliberately no
+multi-entry tag FIFO: the completion queue already is one, since a descriptor
+carrying `REPORT_COMPLETION` reports its own execution tick. This block is a
+most-recent-tag mirror for the case where the completion was already popped.
+
+Acking through `edge_capture_ack` clears only the unread and overrun bits. The
+latched tick itself is preserved, so a host read can never pull the value out
+from under the in-band timestamp tagger mid-burst.
+
+## In-Band Timestamp Tagger Registers
+
+| Register | Offset | Meaning |
+| --- | --- | --- |
+| `STREAM_TAG_CONTROL` | `0x150` | bits 15:0 per-gate header enable, bit 16 one-shot. Resets to `0` |
+| `STREAM_TAG_STATUS` | `0x154` | bits 7:0 header bytes (`32`), bits 15:8 format version, bit 16 tagger present |
+| `STREAM_TAG_MAGIC` | `0x158` | the magic word the tagger emits, so software never hardcodes it |
+| `STREAM_TAG_SEQ` | `0x15c` | `sequence_id` of the descriptor that produced the latched tag |
+
+`STREAM_TAG_CONTROL` resets to zero, so a build carrying the tagger still
+captures byte-identically to baseline until software opts in. See
+{doc}`example-timed-capture` for the header layout and what stripping it costs.
+
+## Host Submission Rules
+
+- Host clients should schedule commands at least 100 ms in the future during
+  early bring-up.
+- Same-timestamp commands execute in FIFO submission order.
+- The scheduler must never reorder commands to optimize target dispatch.
+- Clients should read `queue_level`, `late_count`, and `overflow_count` after
+  bursts.
+- Clients that need accountability should set `REPORT_COMPLETION` and match on
+  `sequence_id`.
+
+## Example Host Flow
+
+```{mermaid}
+sequenceDiagram
+    participant C as libiio Client
+    participant D as Linux Driver
+    participant S as HDL Scheduler
+
+    Note over C: Open libiio context
+    C->>D: Read current_time_ticks & time_tick_hz
+    D-->>C: current_time, tick_hz
+    Note over C: Convert offset seconds to ticks
+    Note over C: Build packed descriptor
+    C->>D: Write packed descriptor to buffer
+    D->>S: Write to AXI-Lite push window
+    S->>S: Queue descriptor
+    Note over S: Timestamp match?
+    S->>S: Execute command
+    S->>D: Update status attributes / Interrupt
+    C->>D: Poll completion records
+    D-->>C: completion_status
+```
+
+```text
+1. Open libiio context: local: on ZCU102 or ip:<zcu102-hostname> remotely.
+2. Find device: axi-timed-command-scheduler.
+3. Read current_time_ticks and time_tick_hz.
+4. Convert offset seconds to ticks.
+5. Build descriptor with timestamp_ticks = current_time_ticks + offset_ticks.
+6. Push descriptor to command queue buffer.
+7. Poll completion records or status attributes.
+```

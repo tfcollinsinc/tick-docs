@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Index &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <link rel="index" title="Index" href="#" />
+    <link rel="search" title="Search" href="search.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+
+<h1 id="index">Index</h1>
+
+<div class="genindex-jumpbox">
+ <a href="#A"><strong>A</strong></a>
+ | <a href="#B"><strong>B</strong></a>
+ | <a href="#C"><strong>C</strong></a>
+ | <a href="#D"><strong>D</strong></a>
+ | <a href="#E"><strong>E</strong></a>
+ | <a href="#F"><strong>F</strong></a>
+ | <a href="#G"><strong>G</strong></a>
+ | <a href="#H"><strong>H</strong></a>
+ | <a href="#I"><strong>I</strong></a>
+ | <a href="#L"><strong>L</strong></a>
+ | <a href="#M"><strong>M</strong></a>
+ | <a href="#N"><strong>N</strong></a>
+ | <a href="#O"><strong>O</strong></a>
+ | <a href="#P"><strong>P</strong></a>
+ | <a href="#Q"><strong>Q</strong></a>
+ | <a href="#R"><strong>R</strong></a>
+ | <a href="#S"><strong>S</strong></a>
+ | <a href="#T"><strong>T</strong></a>
+ | <a href="#U"><strong>U</strong></a>
+ | <a href="#V"><strong>V</strong></a>
+ | <a href="#W"><strong>W</strong></a>
+ 
+</div>
+<h2 id="A">A</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.ack_completion">ack_completion() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.ack_edge_capture">ack_edge_capture() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.AD9081_CONTROL">AD9081_CONTROL (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.AD9081_PROFILE_TRIGGER">AD9081_PROFILE_TRIGGER (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.advance_to">advance_to() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+
+      <ul>
+        <li><a href="api.html#tick.scheduler.Scheduler.advance_to">(tick.scheduler.Scheduler method)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.all_executed">all_executed (tick.timing.StaircaseAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.analyze_staircase">analyze_staircase() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.args">args (tick.descriptor.CommandDescriptor attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.Event.args">(tick.descriptor.Event attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.arm_capture">arm_capture() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.ARM_PULSE_DEFAULT_TICKS">ARM_PULSE_DEFAULT_TICKS (in module tick.hdl_model)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.arm_pulse_ticks">arm_pulse_ticks() (tick.hdl_model.AxiTimedCommandSchedulerModel static method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.arm_pulses">arm_pulses (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.ARM_RELEASE_TARGET">ARM_RELEASE_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.arm_time_next_pps">arm_time_next_pps() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.capture.arm_transmit">arm_transmit() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.ArmPulse">ArmPulse (class in tick.hdl_model)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.AXI_TDD">AXI_TDD (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.AXI_TDD_TARGET">AXI_TDD_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel">AxiTimedCommandSchedulerModel (class in tick.hdl_model)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="B">B</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.Status.BAD_DESCRIPTOR">BAD_DESCRIPTOR (tick.enums.Status attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.SpiTransfer.bit_count">bit_count (tick.hdl_model.SpiTransfer attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.build_arm_descriptor">build_arm_descriptor() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.build_capture_header">build_capture_header() (in module tick.capture)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.build_horizon_descriptors">build_horizon_descriptors() (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.timing.build_staircase_descriptors">build_staircase_descriptors() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.burst_index">burst_index (tick.capture.CaptureHeader attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency.burst_s">burst_s() (tick.horizon.SubmissionLatency method)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="C">C</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.Capability">Capability (class in tick.enums)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.capability_bitmap">capability_bitmap (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.CAPTURE">CAPTURE (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.CAPTURE_ARM">CAPTURE_ARM (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CAPTURE_FLAG_VALID">CAPTURE_FLAG_VALID (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CAPTURE_GATE_INDEX">CAPTURE_GATE_INDEX (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CAPTURE_HEADER_BYTES">CAPTURE_HEADER_BYTES (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CAPTURE_HEADER_MAGIC">CAPTURE_HEADER_MAGIC (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.capture_header_span">capture_header_span() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.capture_seconds">capture_seconds (tick.capture.CaptureHeader property)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.capture_tag">capture_tag (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.capture_tick">capture_tick (tick.capture.CaptureHeader attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader">CaptureHeader (class in tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeaderError">CaptureHeaderError</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.CaptureTag">CaptureTag (class in tick.hdl_model)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.SpiTransfer.chip_select">chip_select (tick.hdl_model.SpiTransfer attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.classify_horizon">classify_horizon() (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.command_id">command_id (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.CommandDescriptor.command_id">(tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Completion.command_id">(tick.descriptor.Completion attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Event.command_id">(tick.descriptor.Event attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.CaptureTag.command_id">(tick.hdl_model.CaptureTag attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.command_id">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor">CommandDescriptor (class in tick.descriptor)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID">CommandID (class in tick.enums)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.Completion">Completion (class in tick.descriptor)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.completion">completion (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.completion_valid">completion_valid (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.control_status">control_status (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="D">D</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.DATA_OFFLOAD_TX_BASE">DATA_OFFLOAD_TX_BASE (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.DDS_TX">DDS_TX (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.DDS_TX_GATE">DDS_TX_GATE (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.DEFAULT_ARM_PULSE_TICKS">DEFAULT_ARM_PULSE_TICKS (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.horizon.DEFAULT_FAR_FUTURE_FACTOR">DEFAULT_FAR_FUTURE_FACTOR (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.horizon.DEFAULT_LEAD_TIMES_MS">DEFAULT_LEAD_TIMES_MS (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.timing.DEFAULT_STAIRCASE_STEPS">DEFAULT_STAIRCASE_STEPS (in module tick.timing)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.timing.DEFAULT_TIMEBASE_SAMPLES">DEFAULT_TIMEBASE_SAMPLES (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.capture.descriptor_csv">descriptor_csv() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.DescriptorError">DescriptorError</a>
+</li>
+      <li><a href="api.html#tick.descriptor.Completion.detail">detail (tick.descriptor.Completion attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.detail">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.capture.DEVICE_DEFAULT_PULSE_TICKS">DEVICE_DEFAULT_PULSE_TICKS (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.ArmPulse.direction">direction (tick.hdl_model.ArmPulse attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.duration_s">duration_s (tick.timing.TimebaseFit attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="E">E</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.timing.TimebaseFit.error_ratio">error_ratio() (tick.timing.TimebaseFit method)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.Event">Event (class in tick.descriptor)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status.EXECUTED">EXECUTED (tick.enums.Status attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.ArmPulse.executed_at_tick">executed_at_tick (tick.hdl_model.ArmPulse attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.hdl_model.MarkerPulse.executed_at_tick">(tick.hdl_model.MarkerPulse attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.SpiTransfer.executed_at_tick">(tick.hdl_model.SpiTransfer attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.TddSyncEvent.executed_at_tick">(tick.hdl_model.TddSyncEvent attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.HorizonPoint.executed_ticks">executed_ticks (tick.horizon.HorizonPoint attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.timing.StepResult.executed_ticks">(tick.timing.StepResult attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.descriptor.Completion.executed_timestamp_ticks">executed_timestamp_ticks (tick.descriptor.Completion attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.Event.executed_timestamp_ticks">(tick.descriptor.Event attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.executed_timestamp_ticks">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.expected_span_s">expected_span_s (tick.timing.StaircaseAnalysis attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="F">F</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.TargetFamily.family_for">family_for() (tick.enums.TargetFamily class method)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.far_future_all_on_time">far_future_all_on_time (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.far_future_threshold_ms">far_future_threshold_ms (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.find_rx_device">find_rx_device() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.first_late_lead_ms">first_late_lead_ms (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.fit_timebase">fit_timebase() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.enums.Flag">Flag (class in tick.enums)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.CaptureHeader.flags">flags (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.CommandDescriptor.flags">(tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.flush_queue">flush_queue() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+
+      <ul>
+        <li><a href="api.html#tick.scheduler.Scheduler.flush_queue">(tick.scheduler.Scheduler method)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.HdlCompletion.from_completion">from_completion() (tick.hdl_model.HdlCompletion class method)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.Completion.from_descriptor">from_descriptor() (tick.descriptor.Completion class method)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.Event.from_descriptor">(tick.descriptor.Event class method)</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="G">G</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.CaptureHeader.gate_id">gate_id (tick.capture.CaptureHeader property)</a>
+
+      <ul>
+        <li><a href="api.html#tick.hdl_model.ArmPulse.gate_id">(tick.hdl_model.ArmPulse attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.CaptureTag.gate_id">(tick.hdl_model.CaptureTag attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.TargetFamily.GPIO">GPIO (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.GPIO_TARGET">GPIO_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.GPIO_WRITE">GPIO_WRITE (tick.enums.CommandID attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="H">H</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.SpiTransfer.half_period_ticks">half_period_ticks (tick.hdl_model.SpiTransfer attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.has_capture_header">has_capture_header() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.HdlCompletion">HdlCompletion (class in tick.hdl_model)</a>
+</li>
+      <li><a href="api.html#tick.capture.header_samples_per_channel">header_samples_per_channel() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.header_words">header_words (tick.capture.CaptureHeader attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.HORIZON_MASK">HORIZON_MASK (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis">HorizonAnalysis (class in tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint">HorizonPoint (class in tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonSweep">HorizonSweep (class in tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.timing.StepResult.host_arrival_s">host_arrival_s (tick.timing.StepResult attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.hz">hz (tick.timing.TimebaseFit attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="I">I</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.TddSyncEvent.instance">instance (tick.hdl_model.TddSyncEvent attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="L">L</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.CaptureTag.late">late (tick.hdl_model.CaptureTag attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.horizon.HorizonPoint.late">(tick.horizon.HorizonPoint property)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.late_count">late_count (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+      <li><a href="api.html#tick.enums.Flag.LATE_DROP">LATE_DROP (tick.enums.Flag attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status.LATE_DROPPED">LATE_DROPPED (tick.enums.Status attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.Flag.LATE_EXECUTE_NOW">LATE_EXECUTE_NOW (tick.enums.Flag attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.late_executed">late_executed (tick.capture.CaptureHeader property)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status.LATE_EXECUTED">LATE_EXECUTED (tick.enums.Status attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.LATENCY_SEQUENCE_OFFSET">LATENCY_SEQUENCE_OFFSET (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint.lead_time_ms">lead_time_ms (tick.horizon.HorizonPoint attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="M">M</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.CaptureHeader.magic">magic (tick.capture.CaptureHeader attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.MARKER">MARKER (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.MarkerPulse.marker_id">marker_id (tick.hdl_model.MarkerPulse attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.MARKER_PULSE">MARKER_PULSE (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.marker_pulses">marker_pulses (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.MARKER_TARGET">MARKER_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.MarkerPulse">MarkerPulse (class in tick.hdl_model)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.max_abs_residual_ticks">max_abs_residual_ticks (tick.timing.TimebaseFit property)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.max_abs_skew_ticks">max_abs_skew_ticks (tick.timing.StaircaseAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency.max_s">max_s (tick.horizon.SubmissionLatency property)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency.mean_s">mean_s (tick.horizon.SubmissionLatency property)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.measure_submission_latency">measure_submission_latency() (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.measured_span_s">measured_span_s (tick.timing.StaircaseAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency.median_s">median_s (tick.horizon.SubmissionLatency property)</a>
+</li>
+      <li>
+    module
+
+      <ul>
+        <li><a href="api.html#module-tick">tick</a>
+</li>
+        <li><a href="api.html#module-tick.capture">tick.capture</a>
+</li>
+        <li><a href="api.html#module-tick.descriptor">tick.descriptor</a>
+</li>
+        <li><a href="api.html#module-tick.enums">tick.enums</a>
+</li>
+        <li><a href="api.html#module-tick.hdl_model">tick.hdl_model</a>
+</li>
+        <li><a href="api.html#module-tick.horizon">tick.horizon</a>
+</li>
+        <li><a href="api.html#module-tick.scheduler">tick.scheduler</a>
+</li>
+        <li><a href="api.html#module-tick.timing">tick.timing</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="N">N</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.n_dropped">n_dropped (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.n_late">n_late (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.n_on_time">n_on_time (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Flag.NONE">NONE (tick.enums.Flag attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="O">O</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.offload_access_mode">offload_access_mode() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.offload_debugfs_io">offload_debugfs_io() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.offload_debugfs_node">offload_debugfs_node() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.OFFLOAD_DEBUGFS_ROOT">OFFLOAD_DEBUGFS_ROOT (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.offload_mmio_io">offload_mmio_io() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.OFFLOAD_REG_MAGIC">OFFLOAD_REG_MAGIC (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.OFFLOAD_REG_SYNC_CONFIG">OFFLOAD_REG_SYNC_CONFIG (in module tick.capture)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.OFFLOAD_REG_SYNC_TRIGGER">OFFLOAD_REG_SYNC_TRIGGER (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.OFFLOAD_REG_TRANSFER_LENGTH">OFFLOAD_REG_TRANSFER_LENGTH (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.OffloadAccessError">OffloadAccessError</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.offset_ticks">offset_ticks (tick.timing.TimebaseFit attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint.on_time">on_time (tick.horizon.HorizonPoint property)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status.OVERFLOW">OVERFLOW (tick.enums.Status attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.overflow_count">overflow_count (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="P">P</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.pack">pack() (tick.descriptor.CommandDescriptor method)</a>
+</li>
+      <li><a href="api.html#tick.capture.parse_capture_header">parse_capture_header() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency.per_write_s">per_write_s (tick.horizon.SubmissionLatency attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonSweep.points">points (tick.horizon.HorizonSweep attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonSweep.policy">policy (tick.horizon.HorizonSweep attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.pps_edge">pps_edge() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.PPS_EPOCH">PPS_EPOCH (tick.enums.Capability attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.pps_present">pps_present (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_capture_arm">push_capture_arm() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_gpio">push_gpio() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_marker">push_marker() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_spi">push_spi() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_stream_gate">push_stream_gate() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_tdd_sync">push_tdd_sync() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.push_transmit_arm">push_transmit_arm() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="Q">Q</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.queue_level">queue_level (tick.hdl_model.AxiTimedCommandSchedulerModel property)</a>
+
+      <ul>
+        <li><a href="api.html#tick.scheduler.Scheduler.queue_level">(tick.scheduler.Scheduler property)</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="R">R</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.read_sync_config">read_sync_config() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.REPEAT">REPEAT (tick.enums.Capability attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.enums.Flag.REPEAT">(tick.enums.Flag attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.repeat_count">repeat_count (tick.descriptor.CommandDescriptor property)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status.REPEAT_OVERFLOW">REPEAT_OVERFLOW (tick.enums.Status attribute)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.repeat_period_ticks">repeat_period_ticks (tick.descriptor.CommandDescriptor property)</a>
+</li>
+      <li><a href="api.html#tick.enums.Flag.REPORT_COMPLETION">REPORT_COMPLETION (tick.enums.Flag attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint.requested_ticks">requested_ticks (tick.horizon.HorizonPoint attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.timing.StepResult.requested_ticks">(tick.timing.StepResult attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.descriptor.Completion.requested_timestamp_ticks">requested_timestamp_ticks (tick.descriptor.Completion attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.Event.requested_timestamp_ticks">(tick.descriptor.Event attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.requested_timestamp_ticks">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.require_hardware_sync">require_hardware_sync() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.require_offload_magic">require_offload_magic() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.reset_counters">reset_counters() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.residuals_ticks">residuals_ticks (tick.timing.TimebaseFit attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.resolve_offload_io">resolve_offload_io() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit.rms_residual_ticks">rms_residual_ticks (tick.timing.TimebaseFit property)</a>
+</li>
+      <li><a href="api.html#tick.horizon.run_horizon_sweep">run_horizon_sweep() (in module tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.capture.run_remote">run_remote() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.timing.run_staircase">run_staircase() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.capture.RX_DEVICE_CANDIDATES">RX_DEVICE_CANDIDATES (in module tick.capture)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="S">S</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.horizon.HorizonAnalysis.safe_horizon_ms">safe_horizon_ms (tick.horizon.HorizonAnalysis attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.sample_timebase">sample_timebase() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.capture.schedule_ticks">schedule_ticks() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.scheduler.Scheduler">Scheduler (class in tick.scheduler)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.sequence_id">sequence_id (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.CommandDescriptor.sequence_id">(tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Completion.sequence_id">(tick.descriptor.Completion attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Event.sequence_id">(tick.descriptor.Event attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.CaptureTag.sequence_id">(tick.hdl_model.CaptureTag attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.sequence_id">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+        <li><a href="api.html#tick.timing.StepResult.sequence_id">(tick.timing.StepResult attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.set_capture_tag_enable">set_capture_tag_enable() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.set_enabled">set_enabled() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.scheduler.Scheduler.set_time">set_time() (tick.scheduler.Scheduler method)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.size_bytes">size_bytes (tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint.skew_s">skew_s (tick.horizon.HorizonPoint property)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonPoint.skew_ticks">skew_ticks (tick.horizon.HorizonPoint property)</a>
+
+      <ul>
+        <li><a href="api.html#tick.timing.StepResult.skew_ticks">(tick.timing.StepResult property)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.enums.CommandID.SOFTWARE_CONTROL_NOTIFY">SOFTWARE_CONTROL_NOTIFY (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.span_ratio">span_ratio (tick.timing.StaircaseAnalysis property)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis.span_within">span_within() (tick.timing.StaircaseAnalysis method)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.SPI">SPI (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.SPI_TARGET">SPI_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.SPI_TRANSFER">SPI_TRANSFER (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.spi_transfers">spi_transfers (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.SpiTransfer">SpiTransfer (class in tick.hdl_model)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.timing.STAIRCASE_MASK">STAIRCASE_MASK (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.STAIRCASE_SEQUENCE_OFFSET">STAIRCASE_SEQUENCE_OFFSET (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.STAIRCASE_SPAN_TOLERANCE">STAIRCASE_SPAN_TOLERANCE (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.staircase_values">staircase_values() (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseAnalysis">StaircaseAnalysis (class in tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseRun">StaircaseRun (class in tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.stale">stale (tick.capture.CaptureHeader property)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.TddSyncEvent.start">start (tick.hdl_model.TddSyncEvent attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Status">Status (class in tick.enums)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.Completion.status">status (tick.descriptor.Completion attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.horizon.HorizonPoint.status">(tick.horizon.HorizonPoint attribute)</a>
+</li>
+        <li><a href="api.html#tick.timing.StepResult.status">(tick.timing.StepResult attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.HdlCompletion.status_name">status_name (tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.StepResult">StepResult (class in tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseRun.steps">steps (tick.timing.StaircaseRun attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.STREAM_GATE">STREAM_GATE (tick.enums.CommandID attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.enums.TargetFamily.STREAM_GATE">(tick.enums.TargetFamily attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.enums.Capability.STREAM_GATE_TARGET">STREAM_GATE_TARGET (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.Capability.STREAM_TIMESTAMP">STREAM_TIMESTAMP (tick.enums.Capability attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.strip_capture_header">strip_capture_header() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.capture.strip_ssh_noise">strip_ssh_noise() (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonSweep.submission_latency">submission_latency (tick.horizon.HorizonSweep attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.SubmissionLatency">SubmissionLatency (class in tick.horizon)</a>
+</li>
+      <li><a href="api.html#tick.scheduler.Scheduler.submit">submit() (tick.scheduler.Scheduler method)</a>
+</li>
+      <li><a href="api.html#tick.timing.StaircaseRun.submit_done_s">submit_done_s (tick.timing.StaircaseRun attribute)</a>
+</li>
+      <li><a href="api.html#tick.horizon.HorizonSweep.submit_span_s">submit_span_s (tick.horizon.HorizonSweep attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="T">T</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.timing.StaircaseRun.t0_ticks">t0_ticks (tick.timing.StaircaseRun attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.target_id">target_id (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.CommandDescriptor.target_id">(tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Completion.target_id">(tick.descriptor.Completion attribute)</a>
+</li>
+        <li><a href="api.html#tick.descriptor.Event.target_id">(tick.descriptor.Event attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.CaptureTag.target_id">(tick.hdl_model.CaptureTag attribute)</a>
+</li>
+        <li><a href="api.html#tick.hdl_model.HdlCompletion.target_id">(tick.hdl_model.HdlCompletion attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.enums.TargetFamily">TargetFamily (class in tick.enums)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.TDD_SYNC">TDD_SYNC (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.tdd_sync_events">tdd_sync_events (tick.hdl_model.AxiTimedCommandSchedulerModel attribute)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.TddSyncEvent">TddSyncEvent (class in tick.hdl_model)</a>
+</li>
+      <li>
+    tick
+
+      <ul>
+        <li><a href="api.html#module-tick">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.capture
+
+      <ul>
+        <li><a href="api.html#module-tick.capture">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.descriptor
+
+      <ul>
+        <li><a href="api.html#module-tick.descriptor">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.enums
+
+      <ul>
+        <li><a href="api.html#module-tick.enums">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.hdl_model
+
+      <ul>
+        <li><a href="api.html#module-tick.hdl_model">module</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li>
+    tick.horizon
+
+      <ul>
+        <li><a href="api.html#module-tick.horizon">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.scheduler
+
+      <ul>
+        <li><a href="api.html#module-tick.scheduler">module</a>
+</li>
+      </ul></li>
+      <li>
+    tick.timing
+
+      <ul>
+        <li><a href="api.html#module-tick.timing">module</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.capture.CaptureHeader.tick_hz">tick_hz (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.horizon.HorizonPoint.tick_hz">(tick.horizon.HorizonPoint attribute)</a>
+</li>
+        <li><a href="api.html#tick.horizon.HorizonSweep.tick_hz">(tick.horizon.HorizonSweep attribute)</a>
+</li>
+        <li><a href="api.html#tick.timing.StaircaseRun.tick_hz">(tick.timing.StaircaseRun attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api.html#tick.hdl_model.CaptureTag.ticks">ticks (tick.hdl_model.CaptureTag attribute)</a>
+</li>
+      <li><a href="api.html#tick.timing.TIMEBASE_RTT_OUTLIER_FACTOR">TIMEBASE_RTT_OUTLIER_FACTOR (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.TIMEBASE_TOLERANCE">TIMEBASE_TOLERANCE (in module tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.timing.TimebaseFit">TimebaseFit (class in tick.timing)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.timestamp_ticks">timestamp_ticks (tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.TargetFamily.TRANSMIT">TRANSMIT (tick.enums.TargetFamily attribute)</a>
+</li>
+      <li><a href="api.html#tick.enums.CommandID.TRANSMIT_ARM">TRANSMIT_ARM (tick.enums.CommandID attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.TRANSMIT_GATE_INDEX">TRANSMIT_GATE_INDEX (in module tick.capture)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.SpiTransfer.tx_word">tx_word (tick.hdl_model.SpiTransfer attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="U">U</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.unpack">unpack() (tick.descriptor.CommandDescriptor class method)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.enums.Status.UNSUPPORTED">UNSUPPORTED (tick.enums.Status attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="V">V</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.capture.CaptureHeader.valid">valid (tick.capture.CaptureHeader property)</a>
+</li>
+      <li><a href="api.html#tick.descriptor.CommandDescriptor.validate">validate() (tick.descriptor.CommandDescriptor method)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.timing.StepResult.value">value (tick.timing.StepResult attribute)</a>
+</li>
+      <li><a href="api.html#tick.capture.CaptureHeader.version">version (tick.capture.CaptureHeader attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.descriptor.CommandDescriptor.version">(tick.descriptor.CommandDescriptor attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="W">W</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.ArmPulse.width_ticks">width_ticks (tick.hdl_model.ArmPulse attribute)</a>
+
+      <ul>
+        <li><a href="api.html#tick.hdl_model.MarkerPulse.width_ticks">(tick.hdl_model.MarkerPulse attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.write_time">write_time() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+      <li><a href="api.html#tick.hdl_model.AxiTimedCommandSchedulerModel.write_time_epoch">write_time_epoch() (tick.hdl_model.AxiTimedCommandSchedulerModel method)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <div></div>
+    <div></div>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

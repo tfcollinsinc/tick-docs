@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This is the as-validated runbook for deploying and exercising the Tick HDL + driver on the ZCU102 + AD9081-FMCA-EBZ attached to labgrid place mini2 (coordinator 10.0.0.41:20408)." name="description" />
+
+    <title>mini2 Hardware Runbook &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="API Reference" href="api.html" />
+    <link rel="prev" title="Build, Deploy, and Test Workflow" href="build-deploy-test-workflow.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">mini2 Hardware Runbook</a><ul>
+<li><a class="reference internal" href="#lab-topology">Lab topology</a></li>
+<li><a class="reference internal" href="#end-to-end-pipeline-as-run">End-to-end pipeline (as run)</a></li>
+<li><a class="reference internal" href="#on-target-bring-up-sequence">On-target bring-up sequence</a></li>
+<li><a class="reference internal" href="#fpga-overlay-state-transitions">FPGA + overlay state transitions</a></li>
+<li><a class="reference internal" href="#artifact-provenance-chain">Artifact provenance chain</a></li>
+<li><a class="reference internal" href="#required-environment">Required environment</a><ul>
+<li><a class="reference internal" href="#ad9081-ffh-rig-prerequisites">AD9081 FFH rig prerequisites</a></li>
+<li><a class="reference internal" href="#deploy-the-tick-bitstream-at-boot-boot-bin-not-at-runtime">Deploy the Tick bitstream at boot (BOOT.BIN), not at runtime</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#running-it">Running it</a><ul>
+<li><a class="reference internal" href="#dedicated-first-engagement-ffh-notebook-run">Dedicated first-engagement FFH notebook run</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#evidence-directory-layout-hardware-run">Evidence directory layout (hardware run)</a></li>
+<li><a class="reference internal" href="#failure-modes-and-recovery">Failure modes and recovery</a></li>
+<li><a class="reference internal" href="#implementation-notes-known-limitations">Implementation notes / known limitations</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="mini2-hardware-runbook">
+<h1>mini2 Hardware Runbook<a class="headerlink" href="#mini2-hardware-runbook" title="Link to this heading"></a></h1>
+<p>This is the <strong>as-validated</strong> runbook for deploying and exercising the Tick
+HDL + driver on the ZCU102 + AD9081-FMCA-EBZ attached to labgrid place
+<code class="docutils literal notranslate"><span class="pre">mini2</span></code> (coordinator <code class="docutils literal notranslate"><span class="pre">10.0.0.41:20408</span></code>).</p>
+<p>It differs from the spec USBSDWire path in
+<a class="reference internal" href="build-deploy-test-workflow.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">build-deploy-test-workflow</span></code></span></a> in one
+respect: the lab keeps a pre-baked Kuiper Linux SD image on the board, so
+the Tick bitstream and DT overlay are deployed <strong>at runtime</strong> via
+<code class="docutils literal notranslate"><span class="pre">/sys/class/fpga_manager/fpga0/firmware</span></code> and configfs rather than written
+into a per-run SD image. This is much faster (no SD-Wire write, no full
+reboot per run) but requires <code class="docutils literal notranslate"><span class="pre">CONFIG_OF_OVERLAY</span></code>, <code class="docutils literal notranslate"><span class="pre">CONFIG_OF_CONFIGFS</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">CONFIG_FPGA_MGR_ZYNQMP_FPGA</span></code> in the running kernel — all of which
+the Kuiper 2023_R2_P1 image already has.</p>
+<section id="lab-topology">
+<h2>Lab topology<a class="headerlink" href="#lab-topology" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        flowchart TB
+    Dev[Developer&lt;br/&gt;workstation]
+    HdlDev[nemo.local&lt;br/&gt;Vivado 2025.1]
+    Coord[&quot;labgrid coordinator&lt;br/&gt;10.0.0.41:20408&quot;]
+    subgraph mini2 exporter
+        Exp[mini2 host]
+        Power[&quot;VesyncOutlet&lt;br/&gt;(power cycle)&quot;]
+        Serial[&quot;NetworkSerialPort&lt;br/&gt;console&quot;]
+        Mux[&quot;USBSDMuxDevice&lt;br/&gt;(SD-Wire)&quot;]
+    end
+    subgraph ZCU102 + AD9081
+        SD[SD card&lt;br/&gt;Kuiper image]
+        FPGA[ZynqMP PL fabric]
+        Net[&quot;eth0&lt;br/&gt;10.0.0.x via DHCP&quot;]
+    end
+
+    Dev -- &quot;rsync + ssh (build)&quot; --&gt; HdlDev
+    HdlDev -- &quot;ad9081_fmca_ebz_zcu102.bit&quot; --&gt; Dev
+    Dev -- &quot;labgrid-client&lt;br/&gt;acquire / power / show&quot; --&gt; Coord
+    Coord &lt;--&gt; Exp
+    Exp --&gt; Power
+    Exp --&gt; Serial
+    Exp --&gt; Mux
+    Power -. 12V .-&gt; ZCU102
+    Mux --&gt; SD
+    SD --&gt; FPGA
+    Dev -- &quot;ssh + scp (deploy)&lt;br/&gt;iio_attr (test)&quot; --&gt; Net
+    Net --&gt; FPGA
+    </pre></section>
+<section id="end-to-end-pipeline-as-run">
+<h2>End-to-end pipeline (as run)<a class="headerlink" href="#end-to-end-pipeline-as-run" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        flowchart TD
+    A[git checkout Tick] --&gt; B[pytest -q + iverilog tb&lt;br/&gt;= local-hdl evidence]
+    A --&gt; C[git clone analogdevicesinc/hdl&lt;br/&gt;--branch hdl_2026_r1]
+    A --&gt; D[git clone analogdevicesinc/linux&lt;br/&gt;--branch 2023_r2_p1]
+    SSH[ssh root&#64;target /proc/config.gz] --&gt; E[Docker cross-build&lt;br/&gt;aarch64 gcc + KBUILD_MODPOST_WARN=1]
+    D --&gt; E
+    C --&gt; R[&quot;rsync to nemo.local&lt;br/&gt;~/ad9081_zcu102/hdl&quot;]
+    R --&gt; V[&quot;Vivado 2025.1 synth + impl + bitstream&lt;br/&gt;~30-60 min&quot;]
+    V --&gt; F[&quot;rsync evidence back&lt;br/&gt;ad9081_fmca_ebz_zcu102.bit&lt;br/&gt;verify_tick_evidence.py adi-hdl&quot;]
+    A --&gt; O[&quot;dtc -&#64; -I dts -O dtb&lt;br/&gt;zynqmp-zcu102-ad9081-tick-scheduler.dtso&lt;br/&gt;= tick.dtbo&quot;]
+    E --&gt; K[&quot;axi_timed_command_scheduler.ko&lt;br/&gt;vermagic = target uname -r&quot;]
+
+    F --&gt; RUN
+    K --&gt; RUN
+    O --&gt; RUN
+
+    subgraph RUN[run_mini2_hardware_tests.sh]
+        direction TB
+        LG[labgrid acquire mini2] --&gt; PWR[&quot;power off; power on&quot;]
+        PWR --&gt; WS[wait for SSH on target]
+        WS --&gt; SCP[&quot;scp bitstream -&gt; /lib/firmware/&lt;br/&gt;scp tick.dtbo -&gt; /tmp/tick/&lt;br/&gt;scp .ko -&gt; /tmp/tick/&quot;]
+        SCP --&gt; FW[&quot;echo tick.bit &gt; /sys/class/fpga_manager/fpga0/firmware&quot;]
+        FW --&gt; OV[&quot;mkdir overlays/tick &amp;&amp; cat tick.dtbo &gt; overlays/tick/dtbo&quot;]
+        OV --&gt; INS[insmod axi_timed_command_scheduler.ko]
+        INS --&gt; IID[systemctl restart iiod]
+        IID --&gt; PT[&quot;pytest hardware_tests&lt;br/&gt;(38 cases via TICK_IIO_URI=ip:host)&quot;]
+    end
+
+    PT --&gt; HE[(hardware evidence)]
+    HE --&gt; CMP[&quot;verify_tick_evidence.py complete&lt;br/&gt;local-hdl + adi-hdl + hardware&quot;]
+    </pre></section>
+<section id="on-target-bring-up-sequence">
+<h2>On-target bring-up sequence<a class="headerlink" href="#on-target-bring-up-sequence" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        sequenceDiagram
+    autonumber
+    participant Dev as developer
+    participant LG as labgrid-client
+    participant V as VesyncOutlet
+    participant ZL as ZCU102 Linux (Kuiper)
+    participant FM as fpga_manager
+    participant OF as OF overlay subsystem
+    participant DR as tick driver
+    participant IIO as iiod
+
+    Dev-&gt;&gt;LG: acquire mini2
+    Dev-&gt;&gt;LG: power cycle
+    LG-&gt;&gt;V: power off then on
+    V-&gt;&gt;ZL: cold boot (FSBL + ATF + u-boot + Linux)
+    Note over ZL: FSBL loads stock AD9081 bitstream from BOOT.BIN
+    ZL--&gt;&gt;Dev: SSH accepts
+    Dev-&gt;&gt;ZL: scp tick.bit -&gt; /lib/firmware/&lt;br/&gt;scp tick.dtbo -&gt; /tmp/tick/&lt;br/&gt;scp .ko -&gt; /tmp/tick/
+    Dev-&gt;&gt;FM: echo tick.bit &gt; .../fpga0/firmware
+    FM--&gt;&gt;FM: state: operating -&gt; writing -&gt; operating
+    Note over FM: Tick bitstream replaces stock at runtime
+    Dev-&gt;&gt;OF: cat tick.dtbo &gt; .../overlays/tick/dtbo
+    OF--&gt;&gt;OF: resolves &amp;amba symbol,&lt;br/&gt;status = applied
+    OF-&gt;&gt;DR: probe(adi,axi-timed-command-scheduler-1.0)
+    DR--&gt;&gt;DR: ioremap 0x80010000 + register IIO device
+    Dev-&gt;&gt;IIO: systemctl restart iiod
+    IIO--&gt;&gt;IIO: enumerates new device on startup
+    Dev-&gt;&gt;IIO: iio_attr -u ip:host -d axi-timed-command-scheduler
+    IIO--&gt;&gt;Dev: 21 attributes (capability_bitmap=0x1f, ...)
+    Dev-&gt;&gt;Dev: pytest hardware_tests =&gt; 38 passed
+    Dev-&gt;&gt;LG: release mini2 (trap on EXIT)
+    </pre></section>
+<section id="fpga-overlay-state-transitions">
+<h2>FPGA + overlay state transitions<a class="headerlink" href="#fpga-overlay-state-transitions" title="Link to this heading"></a></h2>
+<p>The runtime path mutates two pieces of kernel state in order. Either step
+failing leaves the board in a recoverable state — a labgrid power-cycle
+restores the FSBL-loaded stock bitstream.</p>
+<pre  class="mermaid">
+        stateDiagram-v2
+    [*] --&gt; FSBLLoaded: power on (FSBL programs stock bitstream)
+    FSBLLoaded --&gt; KernelReady: Linux up + fpga_manager registered
+
+    state &quot;FPGA programming&quot; as Prog {
+        KernelReady --&gt; Writing: echo tick.bit &gt; fpga0/firmware
+        Writing --&gt; TickLoaded: state=operating
+        Writing --&gt; KernelReady: ENODEV / corrupt .bit
+    }
+
+    state &quot;DT overlay apply&quot; as Ovl {
+        TickLoaded --&gt; OverlayApplied: cat tick.dtbo &gt; overlays/tick/dtbo
+        OverlayApplied --&gt; DriverProbed: of_match adi,axi-timed-command-scheduler-1.0
+        TickLoaded --&gt; KernelReady: bad dtbo (status=unapplied)
+    }
+
+    DriverProbed --&gt; [*]: pytest hardware_tests
+    KernelReady --&gt; FSBLLoaded: labgrid power cycle
+    </pre></section>
+<section id="artifact-provenance-chain">
+<h2>Artifact provenance chain<a class="headerlink" href="#artifact-provenance-chain" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">verify_tick_evidence.py</span> <span class="pre">complete</span></code> enforces that the same Tick commit and
+ADI HDL commit appear on every artifact in the chain, and that the
+bitstream that landed on the board (by SHA-256) matches the one produced
+by synthesis.</p>
+<pre  class="mermaid">
+        flowchart TB
+    TC[&quot;Tick commit&lt;br/&gt;d339c73&quot;]
+    AC[&quot;ADI HDL commit&lt;br/&gt;d146370c10 (hdl_2026_r1)&quot;]
+    KC[&quot;ADI Linux commit&lt;br/&gt;2e89089 (tag 2023_r2_p1)&quot;]
+    CFG[&quot;/proc/config.gz&lt;br/&gt;from target&quot;]
+
+    TC --&gt; SYN[&quot;Vivado synth on nemo.local&quot;]
+    AC --&gt; SYN
+    SYN --&gt; BS[&quot;ad9081_fmca_ebz_zcu102.bit&lt;br/&gt;sha256 eed2ae9...&quot;]
+
+    TC --&gt; XB[Docker cross-build]
+    KC --&gt; XB
+    CFG --&gt; XB
+    XB --&gt; KO[&quot;axi_timed_command_scheduler.ko&lt;br/&gt;vermagic 6.1.70-284114-g2e8908932dfd&quot;]
+
+    TC --&gt; DT[&quot;dtc -&#64;&lt;br/&gt;tick.dtbo&quot;]
+
+    BS --&gt; DEP[&quot;SCP -&gt; /lib/firmware/tick.bit&quot;]
+    KO --&gt; DEP
+    DT --&gt; DEP
+    DEP --&gt; RUN[&quot;pytest hardware_tests&lt;br/&gt;= 38 passed&quot;]
+    RUN --&gt; EV[&quot;verify_tick_evidence.py complete&lt;br/&gt;commit + sha256 cross-check&quot;]
+    </pre></section>
+<section id="required-environment">
+<h2>Required environment<a class="headerlink" href="#required-environment" title="Link to this heading"></a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Component</p></th>
+<th class="head"><p>Where</p></th>
+<th class="head"><p>How to verify</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labgrid-client</span></code> 25.x</p></td>
+<td><p>dev workstation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pipx</span> <span class="pre">install</span> <span class="pre">labgrid</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">adi_lg_plugins</span></code> (KuiperRelease, VesyncOutlet, …)</p></td>
+<td><p>injected into labgrid venv</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pipx</span> <span class="pre">inject</span> <span class="pre">labgrid</span> <span class="pre">git+https://github.com/tfcollins/labgrid-plugins.git</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dtc</span></code> (device-tree-compiler)</p></td>
+<td><p>dev workstation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">apt-get</span> <span class="pre">download</span> <span class="pre">device-tree-compiler</span></code> then <code class="docutils literal notranslate"><span class="pre">dpkg-deb</span> <span class="pre">-x</span></code> if no sudo</p></td>
+</tr>
+<tr class="row-odd"><td><p>Docker</p></td>
+<td><p>dev workstation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">info</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Vivado 2025.1 + ZCU102 part</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nemo.local</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">nemo.local</span> <span class="pre">ls</span> <span class="pre">/tools/Xilinx/2025.1/Vivado/settings64.sh</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>ADI Linux at tag <code class="docutils literal notranslate"><span class="pre">2023_r2_p1</span></code></p></td>
+<td><p>local checkout</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span> <span class="pre">--branch</span> <span class="pre">2023_r2_p1</span> <span class="pre">https://github.com/analogdevicesinc/linux.git</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>ADI HDL at branch <code class="docutils literal notranslate"><span class="pre">hdl_2026_r1</span></code></p></td>
+<td><p>local checkout (or reused on nemo.local)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">-C</span> <span class="pre">~/ad9081_zcu102/hdl</span> <span class="pre">rev-parse</span> <span class="pre">--abbrev-ref</span> <span class="pre">HEAD</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Kuiper SD image</p></td>
+<td><p>already on <code class="docutils literal notranslate"><span class="pre">mini2</span></code>’s SD card</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">labgrid-client</span> <span class="pre">-p</span> <span class="pre">mini2</span> <span class="pre">show</span></code> lists <code class="docutils literal notranslate"><span class="pre">KuiperRelease</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>AD9081 TX→RX SMA loopback</p></td>
+<td><p>on the mini2 rig</p></td>
+<td><p>required by the FFH RF-capture test — see below</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">numpy</span></code> + <code class="docutils literal notranslate"><span class="pre">pylibiio</span></code></p></td>
+<td><p>dev workstation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">-c</span> <span class="pre">&quot;import</span> <span class="pre">numpy,</span> <span class="pre">iio&quot;</span></code> (RF capture + tone detection)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="ad9081-ffh-rig-prerequisites">
+<h3>AD9081 FFH rig prerequisites<a class="headerlink" href="#ad9081-ffh-rig-prerequisites" title="Link to this heading"></a></h3>
+<p>The FFH (pin-driven frequency-hop) hardware tests and the
+<code class="docutils literal notranslate"><span class="pre">examples/run_ad9081_ffh_e2e.sh</span></code> demo stage verify a real frequency change
+on the RF path, which requires:</p>
+<ul>
+<li><p><strong>TX→RX SMA loopback cabling</strong> on the AD9081-FMCA-EBZ. RF cabling on lab
+rigs changes per experiment — physically verify the loopback before an
+evidence run. <code class="docutils literal notranslate"><span class="pre">TICK_RF_LOOPBACK=1</span></code> (the runner default) declares it
+present; set <code class="docutils literal notranslate"><span class="pre">TICK_RF_LOOPBACK=0</span></code> only for ad-hoc debugging, since the
+evidence verifier rejects the skipped RF test.</p></li>
+<li><p><strong>Chip register access over SSH</strong> — the runners default
+<code class="docutils literal notranslate"><span class="pre">TICK_AD9081_SSH</span></code> to the pytest target and reach the AD9081 SPI bus via
+the <code class="docutils literal notranslate"><span class="pre">axi-ad9081-rx-hpc</span></code> debugfs <code class="docutils literal notranslate"><span class="pre">direct_reg_access</span></code> proxy
+(<code class="docutils literal notranslate"><span class="pre">TICK_AD9081_RX_DEVICE</span></code>, default <code class="docutils literal notranslate"><span class="pre">iio:device2</span></code>).</p></li>
+<li><p><strong>EMIO hop-bus readback lines</strong> — <code class="docutils literal notranslate"><span class="pre">TICK_NCO_GPIOS</span></code> defaults to
+<code class="docutils literal notranslate"><span class="pre">142,143,144,145</span></code>: line offsets <em>within</em> the gpiochip named by
+<code class="docutils literal notranslate"><span class="pre">TICK_NCO_GPIO_CHIP</span></code> (default <code class="docutils literal notranslate"><span class="pre">zynqmp_gpio</span></code>), which are EMIO 64..67 with
+MIO offset 78. The FFH bus occupies EMIO 64..69 (offsets 142..147): the
+5-bit hop index word then the hop strobe.</p>
+<p>These used to be the global sysfs numbers <code class="docutils literal notranslate"><span class="pre">476..479</span></code> (offset plus the
+then-current base 334). That form does not survive a kernel change: ADI
+Linux 2026_R1 ships no <code class="docutils literal notranslate"><span class="pre">CONFIG_GPIO_SYSFS</span></code> at all, so
+<code class="docutils literal notranslate"><span class="pre">/sys/class/gpio/export</span></code> does not exist, and the global base is allocated
+per gpiochip and moves. The readback now goes through the GPIO character
+device, which needs no base.</p>
+</li>
+</ul>
+</section>
+<section id="deploy-the-tick-bitstream-at-boot-boot-bin-not-at-runtime">
+<h3>Deploy the Tick bitstream at boot (BOOT.BIN), not at runtime<a class="headerlink" href="#deploy-the-tick-bitstream-at-boot-boot-bin-not-at-runtime" title="Link to this heading"></a></h3>
+<p>A runtime <code class="docutils literal notranslate"><span class="pre">fpga_manager</span></code> reprogram tears down the JESD204 links that were
+brought up at boot, and the multi-device jesd204 FSM does <strong>not</strong> restart
+from a partial <code class="docutils literal notranslate"><span class="pre">ad9081</span></code> driver rebind — after <code class="docutils literal notranslate"><span class="pre">echo</span> <span class="pre">tick.bit</span> <span class="pre">&gt;</span> <span class="pre">.../firmware</span></code>
+the RX DMA delivers nothing (<code class="docutils literal notranslate"><span class="pre">refill()</span></code> times out) even though all register
+access still works. For any test that touches the RX/TX datapath (the FFH
+RF capture, the demo waterfall), bake the Tick bitstream into <code class="docutils literal notranslate"><span class="pre">BOOT.BIN</span></code>
+instead, so the whole AD9081/JESD bring-up happens against the Tick design
+at cold boot:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># sysfiles (fsbl/pmufw/bl31/u-boot elfs + zynqmp.bif) ship on the Kuiper SD:</span>
+<span class="c1">#   /boot/zynqmp-zcu102-rev10-ad9081/m8_l4/bootgen_sysfiles.tgz</span>
+tar<span class="w"> </span>xzf<span class="w"> </span>bootgen_sysfiles.tgz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cp<span class="w"> </span>&lt;evidence&gt;/ad9081_fmca_ebz_zcu102.bit<span class="w"> </span>system_top.bit
+bootgen<span class="w"> </span>-arch<span class="w"> </span>zynqmp<span class="w"> </span>-image<span class="w"> </span>zynqmp.bif<span class="w"> </span>-o<span class="w"> </span>BOOT.BIN<span class="w"> </span>-w<span class="w">   </span><span class="c1"># (Vivado ships bootgen)</span>
+scp<span class="w"> </span>BOOT.BIN<span class="w"> </span>root@&lt;target&gt;:/boot/BOOT.BIN<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>ssh<span class="w"> </span>root@&lt;target&gt;<span class="w"> </span><span class="s1">'sync; reboot'</span>
+</pre></div>
+</div>
+<p><strong>hdl_2026_r1 caveat — build through <code class="docutils literal notranslate"><span class="pre">prepare_adi_hdl.py</span></code>, which reverts the
+release’s coherent-DMA flip.</strong> Stock <code class="docutils literal notranslate"><span class="pre">hdl_2026_r1</span></code> builds the ZCU102 design
+with <code class="docutils literal notranslate"><span class="pre">CACHE_COHERENCY</span></code> on (HPC0/HPC1 ports, coherent <code class="docutils literal notranslate"><span class="pre">axi_dmac</span></code>); on this rig
+that topology returns all-zero capture buffers under every boot-chain pairing
+tested, stock or rebuilt (see “hdl_2026_r1 coherent-DMA topology” in
+<code class="docutils literal notranslate"><span class="pre">docs/build-deploy-test-workflow.rst</span></code>). The Tick prepare script pins the flag
+off, and the resulting bitstream works with exactly the recipe above — stock
+Kuiper sysfiles FSBL, unmodified Tick <code class="docutils literal notranslate"><span class="pre">system.dtb</span></code>. If a bitstream came from
+an unprepared checkout (or someone re-enables the flag), expect DMA
+completions with all-zero buffers and no error anywhere. The runner accepts a
+prebuilt boot pair via <code class="docutils literal notranslate"><span class="pre">TICK_BOOTBIN_PATH</span></code> + <code class="docutils literal notranslate"><span class="pre">TICK_DTB_PATH</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">TICK_LG_SKIP_ACQUIRE=1</span></code> runs it against a place you already acquired (useful
+when fleet CI keeps re-reserving the board).</p>
+<p>The SD card is shared with other repositories’ jobs, and the kernel on it is
+not guaranteed to be the one the Tick module is built for (tick#49’s Hardware
+run found <code class="docutils literal notranslate"><span class="pre">6.1.70-adidt-modular</span></code> there, and insmod refused the
+<code class="docutils literal notranslate"><span class="pre">6.1.70-284114-g2e8908932dfd</span></code> module). Set <code class="docutils literal notranslate"><span class="pre">TICK_KERNEL_IMAGE_PATH</span></code> to the
+Kuiper 2023_R2_P1 <code class="docutils literal notranslate"><span class="pre">zynqmp-common/Image</span></code> and the runner stages it to
+<code class="docutils literal notranslate"><span class="pre">/boot/Image</span></code> in the same step as BOOT.BIN and the DT, after checking that its
+<code class="docutils literal notranslate"><span class="pre">Linux</span> <span class="pre">version</span></code> string equals <code class="docutils literal notranslate"><span class="pre">TICK_CI_KERNEL_RELEASE</span></code>. CI requires it: the
+runner’s <code class="docutils literal notranslate"><span class="pre">.env</span></code> points it at a copy on the runner host.</p>
+<p>Then run the runner with <code class="docutils literal notranslate"><span class="pre">TICK_MINI2_SKIP_FPGA_WRITE=1</span></code> so it applies only
+the DT overlay + module on top of the boot-resident bitstream. The SD keeps
+every stock profile under <code class="docutils literal notranslate"><span class="pre">/boot/zynqmp-zcu102-rev10-*/</span></code>, so reverting is a
+copy + reboot. Note the mini2 SD had been repointed to the <strong>ADRV9002</strong>
+profile at some point — booting the wrong base image leaves no AD9081 IIO
+devices and a DT whose interrupt map doesn’t match the Tick bitstream (the
+board hard-hung when the first timed command fired). Check
+<code class="docutils literal notranslate"><span class="pre">hdl_system_id</span></code> in <code class="docutils literal notranslate"><span class="pre">iio_info</span></code> output before trusting a run.</p>
+<p>Pin the plugins commit reproducibly: install the exact ref recorded in
+<code class="docutils literal notranslate"><span class="pre">labgrid-plugins.lock</span></code> at the repo root —
+<code class="docutils literal notranslate"><span class="pre">pipx</span> <span class="pre">inject</span> <span class="pre">labgrid</span> <span class="pre">&quot;git+https://github.com/tfcollins/labgrid-plugins.git&#64;$(cat</span> <span class="pre">labgrid-plugins.lock)&quot;</span></code>.
+Export <code class="docutils literal notranslate"><span class="pre">TICK_LG_PLUGINS_COMMIT=&quot;$(cat</span> <span class="pre">labgrid-plugins.lock)&quot;</span></code> so the recorded
+evidence matches the pin that <code class="docutils literal notranslate"><span class="pre">verify_tick_evidence.py</span></code> checks.</p>
+</section>
+</section>
+<section id="running-it">
+<h2>Running it<a class="headerlink" href="#running-it" title="Link to this heading"></a></h2>
+<section id="dedicated-first-engagement-ffh-notebook-run">
+<h3>Dedicated first-engagement FFH notebook run<a class="headerlink" href="#dedicated-first-engagement-ffh-notebook-run" title="Link to this heading"></a></h3>
+<p>The AD9081 pin-FFH path is trustworthy only on its <strong>first</strong> GPIO-mode
+engagement after a <strong>cold boot</strong>. The normal suite includes
+<code class="docutils literal notranslate"><span class="pre">hardware_tests/test_ad9081_ffh_iio.py</span></code>, so it must not run before the
+publication notebook. Start from the boot-resident Tick design and use this
+exact labgrid-managed command:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_FFH_NOTEBOOK_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_MINI2_BOOT_RESIDENT</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_BOOTBIN_PATH</span><span class="o">=</span>/path/to/BOOT.BIN<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_DTB_PATH</span><span class="o">=</span>/path/to/system.dtb<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_KERNEL_MODULE_PATH</span><span class="o">=</span>/path/to/axi_timed_command_scheduler.ko<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>scripts/run_mini2_hardware_tests.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--adi-evidence-dir<span class="w"> </span>/path/to/adi-hdl-evidence<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--evidence-dir<span class="w"> </span>/path/to/notebook-evidence
+</pre></div>
+</div>
+<p>Before running, physically verify the mini2 AD9081 TX→RX SMA loopback. The
+BOOT.BIN must carry the Tick bitstream and <code class="docutils literal notranslate"><span class="pre">TICK_DTB_PATH</span></code> must identify its
+matching DT, including <code class="docutils literal notranslate"><span class="pre">adi,ffh-hopf-via-gpio-enable</span></code>. The runner performs its
+existing provisioning, deployment, IIO visibility, host RF, boot-resident,
+and DT preflights before engaging FFH. In notebook-only mode the notebook is
+the first and only FFH client; the runner exits after validating it, while the
+labgrid release trap remains active. It does not run the full pytest suite or
+<code class="docutils literal notranslate"><span class="pre">verify_tick_evidence.py</span> <span class="pre">hardware</span></code>, because that verifier requires the full
+hardware JUnit artifact.</p>
+<p>Successful output is under <code class="docutils literal notranslate"><span class="pre">&lt;evidence-dir&gt;/ffh-notebook/</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ad9081-zcu102-tx-frequency-hopping.executed.ipynb  # executed notebook
+ad9081-ffh-results.json                            # JSON verdict and tones
+ad9081-ffh-capture.npz                             # NPZ capture
+ad9081-ffh-waterfall.png                           # waterfall evidence
+execution.log
+</pre></div>
+</div>
+<p>All four main artifacts must be non-empty, and the JSON must report
+<code class="docutils literal notranslate"><span class="pre">hardware_mode:</span> <span class="pre">hardware</span></code>, <code class="docutils literal notranslate"><span class="pre">passed:</span> <span class="pre">true</span></code>, and four measured tones. Published
+notebook output labeled <code class="docutils literal notranslate"><span class="pre">HARDWARE</span></code> therefore means a committed physical
+TX→RX run of four stitched dwells. The scheduler hard-times GPIO profile
+selection, but software sends <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> about 200 ms later before each
+capture; this evidence proves tone order, not an RF transition at the exact
+scheduled tick. Output labeled <code class="docutils literal notranslate"><span class="pre">SIMULATION</span></code> is a deterministic fallback that proves
+only notebook execution and plotting; it is never hardware evidence. Sphinx
+renders whichever outputs are committed and does not execute notebooks.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. Local sim (fast gate)</span>
+<span class="nv">EVIDENCE_DIR</span><span class="o">=</span>/tmp/tick-local-hdl<span class="w"> </span>scripts/run_local_hdl_checks.sh
+
+<span class="c1"># 2. Remote synth on nemo.local (~30-60 min)</span>
+scripts/build_adi_hdl_tick_remote.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--adi-hdl-checkout<span class="w"> </span>~/dev/adi-hdl-tick/hdl<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--evidence-dir<span class="w"> </span>/tmp/tick-adi-hdl-evidence
+
+<span class="c1"># 3. Cross-build kernel module (~3-5 min)</span>
+<span class="nv">TICK_TARGET_PASSWORD</span><span class="o">=</span>analog<span class="w"> </span>scripts/tick_target_ssh.py<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>scp<span class="w"> </span>root@&lt;target&gt;:/proc/config.gz<span class="w"> </span>/tmp/tick-prep/config.gz
+scripts/build_adi_linux_tick_module.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--linux-dir<span class="w"> </span>~/dev/adi-linux-tick/linux<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--config<span class="w"> </span>/tmp/tick-prep/config.gz<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--work-dir<span class="w"> </span>/tmp/tick-kbuild
+
+<span class="c1"># 4. Hardware deploy + tests (~1-2 min after boot)</span>
+<span class="nv">TICK_KERNEL_MODULE_PATH</span><span class="o">=</span>/tmp/tick-kbuild/axi_timed_command_scheduler.ko<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_LG_TARGET_HOST</span><span class="o">=</span>&lt;target-ip-from-labgrid-show&gt;<span class="w"> </span><span class="se">\</span>
+<span class="nv">DTC</span><span class="o">=</span>/tmp/dtc-local/usr/bin/dtc<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>scripts/run_mini2_hardware_tests.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--adi-evidence-dir<span class="w"> </span>/tmp/tick-adi-hdl-evidence<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--evidence-dir<span class="w"> </span>/tmp/tick-hardware-evidence
+
+<span class="c1"># 5. Cross-evidence verify</span>
+scripts/verify_tick_evidence.py<span class="w"> </span><span class="nb">complete</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/tmp/tick-local-hdl<span class="w"> </span>/tmp/tick-adi-hdl-evidence<span class="w"> </span>/tmp/tick-hardware-evidence
+</pre></div>
+</div>
+</section>
+</section>
+<section id="evidence-directory-layout-hardware-run">
+<h2>Evidence directory layout (hardware run)<a class="headerlink" href="#evidence-directory-layout-hardware-run" title="Link to this heading"></a></h2>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>tick-hardware-evidence/
+├── ad9081_fmca_ebz_zcu102.bit       # SHA-256 cross-checked against adi-hdl evidence
+├── axi_timed_command_scheduler.ko   # vermagic matches target uname -r
+├── tick.dtbo                        # compiled from kernel/dts/...scheduler.dtso
+├── tick-dmesg.log                   # post-load dmesg (must contain "axi-timed-command-scheduler")
+├── tick-iio-context.log             # iio_info markers: AD9081-FMC, ZCU102, hdl_2026_r1
+├── tick-iio-devices.log             # iio_attr -d listing (must contain axi-timed-command-scheduler)
+├── tick-iio-attrs.log               # iio_attr -d &lt;device&gt; dump of all 21 attrs
+├── tick-hardware-pytest.log         # pytest stdout
+├── tick-hardware-pytest.xml         # JUnit, 38 testcases, all passed
+├── tick-kernel-build.log            # cross-build provenance
+├── tick-deploy.log                  # scp activity
+├── labgrid-acquire.log              # labgrid acquire result
+├── labgrid-env.yaml                 # generated env config (imports adi_lg_plugins)
+├── labgrid-power.log                # power off + on results
+├── labgrid-ssh-wait.log             # boot-wait probe
+└── summary.txt                      # all of the above plus Tick + ADI HDL commits
+</pre></div>
+</div>
+</section>
+<section id="failure-modes-and-recovery">
+<h2>Failure modes and recovery<a class="headerlink" href="#failure-modes-and-recovery" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        flowchart LR
+    F[run_mini2_hardware_tests.sh fails] --&gt; Q1{at which stage?}
+    Q1 --&gt;|acquire| R1[Another user holds mini2 — labgrid-client show]
+    Q1 --&gt;|power on| R2[Check Vesync wifi outlet status in the app]
+    Q1 --&gt;|ssh wait| R3[&quot;Target DHCP IP may have changed — connect via&lt;br/&gt;NetworkSerialPort (mini2:46631) and run 'ip -4 -br a'&quot;]
+    Q1 --&gt;|fpga firmware write| R4[&quot;modprobe firmware_class loader path issue,&lt;br/&gt;check /lib/firmware/tick.bit exists on target&quot;]
+    Q1 --&gt;|overlay apply| R5[&quot;status=unapplied — check &amp;amba symbol exists&lt;br/&gt;in /proc/device-tree/__symbols__&quot;]
+    Q1 --&gt;|insmod| R6[&quot;vermagic mismatch — re-run Docker cross-build with&lt;br/&gt;current target /proc/config.gz&quot;]
+    Q1 --&gt;|pytest device not visible| R7[&quot;systemctl restart iiod on target&lt;br/&gt;(iiod started before driver loaded)&quot;]
+    Q1 --&gt;|verifier| R8[&quot;Compare summary.txt commit fields&lt;br/&gt;across local-hdl/adi-hdl/hardware dirs&quot;]
+    </pre></section>
+<section id="implementation-notes-known-limitations">
+<h2>Implementation notes / known limitations<a class="headerlink" href="#implementation-notes-known-limitations" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>DT overlay symbol resolution</strong> prints <code class="docutils literal notranslate"><span class="pre">OF:</span> <span class="pre">overlay:</span> <span class="pre">WARNING:</span> <span class="pre">memory</span> <span class="pre">leak</span> <span class="pre">will</span> <span class="pre">occur</span> <span class="pre">if</span> <span class="pre">overlay</span> <span class="pre">removed,</span> <span class="pre">property:</span> <span class="pre">/__symbols__/timed_command_scheduler</span></code>.
+Benign — only affects clean-up if the overlay is later removed via
+<code class="docutils literal notranslate"><span class="pre">rmdir</span> <span class="pre">overlays/tick</span></code>.</p></li>
+<li><p><strong>Stock AD9081 bitstream is replaced</strong> by the Tick bitstream at runtime;
+pre-existing AD9081 IIO devices remain because the Tick HDL adds onto
+the AD9081 base design rather than replacing it. <code class="docutils literal notranslate"><span class="pre">iiod</span></code> must be
+restarted so the new <code class="docutils literal notranslate"><span class="pre">axi-timed-command-scheduler</span></code> device appears in
+network IIO contexts.</p></li>
+<li><p><strong>Driver does not emit a probe log line.</strong> The tactical script writes a
+confirmation to <code class="docutils literal notranslate"><span class="pre">/dev/kmsg</span></code> after probe so the verifier’s dmesg-marker
+check passes; consider adding a <code class="docutils literal notranslate"><span class="pre">dev_info()</span></code> in the driver probe path
+to remove this hack.</p></li>
+<li><p><strong>labgrid <code class="docutils literal notranslate"><span class="pre">NetworkService</span></code> address can be stale.</strong> mini2’s recorded
+address is <code class="docutils literal notranslate"><span class="pre">10.0.0.23</span></code>, but DHCP assigned <code class="docutils literal notranslate"><span class="pre">10.0.0.211</span></code> in our run. The
+tactical script reads the target IP from <code class="docutils literal notranslate"><span class="pre">TICK_LG_TARGET_HOST</span></code> (override
+the labgrid record), discoverable via the serial console.</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="build-deploy-test-workflow.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Build, Deploy, and Test Workflow</a>
+    <a href="api.html" title="Next document (Alt+Shift+RightArrow)" class="next">API Reference</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

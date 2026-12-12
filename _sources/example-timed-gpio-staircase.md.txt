@@ -1,0 +1,143 @@
+# Timed GPIO Staircase on Real Hardware
+
+This full example schedules a burst of hard-timed `GPIO_WRITE`
+commands that step `gpio_out` through a value staircase, collects the
+completion records **live**, and plots two things a screenshot of
+passing tests cannot show: the staircase as the fabric executed it,
+and the wall-clock instants the host actually observed each step at.
+
+The burst logic lives in {mod}`tick.timing`
+({func}`tick.timing.run_staircase`) and the runnable script is
+[`examples/timed_gpio_staircase_plot.py`](https://github.com/tfcollins/tick/blob/main/examples/timed_gpio_staircase_plot.py).
+Two hardware tests assert the same run on every labgrid evidence pass.
+
+## What a staircase run demonstrates
+
+* **Descriptor lifecycle at queue depth** — a multi-command burst is
+  submitted up-front and dispatched autonomously by the fabric at
+  future ticks, software-free at execution time
+  ({doc}`theory-descriptor-lifecycle`).
+* **Zero-skew execution** — every completion's
+  `executed_timestamp_ticks` equals its request, at single-tick
+  resolution (10 ns at the 100 MHz timebase).
+* **Live completion servicing** — the scheduler publishes completions
+  through a **one-entry window**; a reported command at the queue head
+  can be backpressured while an earlier completion sits unacked.
+  `run_staircase` therefore polls-and-acks *during* the burst rather
+  than after it, the same discipline the FFH RF test uses
+  ({doc}`nco-hop-poc`).
+* **Wall-clock truth** — the host-observed arrival span must match
+  the tick schedule converted to seconds. This is what actually
+  catches a lying `TIME_TICK_HZ`: under the historical 250-vs-100 MHz
+  parameter bug the completions still stamped zero skew while the
+  staircase ran 2.5x long ({doc}`example-timebase-calibration`).
+
+## How it works
+
+```{mermaid}
+sequenceDiagram
+    autonumber
+    participant Host as host (tick.timing.run_staircase)
+    participant Tk as Tick driver (IIO)
+    participant TIP as Tick IP (gpio_out)
+
+    Host->>Tk: read time_tick_hz, queue_depth, t0 = current_time_ticks
+    loop step i in 0..N-1
+        Host->>Tk: command_descriptor: GPIO_WRITE @ t0 + start + i*dwell,<br/>mask 0xF, value i+1, REPORT_COMPLETION
+    end
+    Note over Tk,TIP: burst queued — host is out of the timing path
+
+    loop at each scheduled tick
+        TIP->>TIP: gpio_out[3:0] <= value_i  (single cycle)
+        TIP->>Tk: completion {seq_i, EXECUTED, t_exec}
+    end
+
+    loop live collection (concurrent with the burst)
+        Host->>Tk: poll completion_sequence_id
+        Tk-->>Host: seq_i, status, executed ticks
+        Host->>Tk: completion_ack = 1
+        Host->>Host: stamp host arrival time for step i
+    end
+    Host->>Host: analyze: skew per step, wall span vs tick span, plot
+```
+
+## Running it
+
+```bash
+# Direct, against any booted Tick target (pylibiio + matplotlib needed):
+TICK_IIO_URI=ip:<target> python3 examples/timed_gpio_staircase_plot.py \
+    --out /tmp/tick-gpio-staircase.png
+
+# Geometry knobs:
+#   --steps 8 --dwell-ms 250 --start-offset-ms 1000
+
+# Or as an evidence stage of the labgrid hardware run:
+TICK_TIMING_DEMO=1 ADI_HDL_EVIDENCE_DIR=... TICK_LG_BASE_IMAGE=... \
+    hardware_tests/run_zcu102_hardware_tests.sh <zcu102-host> root
+```
+
+The script self-verifies (every step `EXECUTED`, zero skew, wall-clock
+span within `tick.timing.STAIRCASE_SPAN_TOLERANCE`) and exits nonzero
+on failure, writing the plot and its `-dark` variant either way.
+
+## A real run
+
+Captured on the `mini2` labgrid rig (ZCU102 + AD9081-FMCA-EBZ):
+
+```{literalinclude} _static/logs/tick-gpio-staircase.log
+:language: text
+```
+
+```{image} _static/images/gpio-staircase.png
+:alt: Timed GPIO staircase on mini2 — scheduled vs executed steps, and host-observed completion arrivals
+:width: 100%
+:align: center
+:class: only-light
+```
+
+```{image} _static/images/gpio-staircase-dark.png
+:alt: Timed GPIO staircase on mini2 — scheduled vs executed steps, and host-observed completion arrivals (dark)
+:width: 100%
+:align: center
+:class: only-dark
+```
+
+## Reading the plot
+
+* **Top panel** — the scheduled staircase (step line) with each step's
+  executed instant overlaid (dots). With zero skew the dots sit
+  exactly on the step edges; the annotation records the maximum
+  absolute skew across the burst in ticks.
+* **Bottom panel** — host-observed completion arrival of each step
+  against its scheduled device-time instant. The points ride slightly
+  above the slope-1 line by a roughly constant transport latency
+  (network IIO round trips); the *slope* is the check. A lying
+  timebase parameter tilts this line by the lie itself — 2.5 under the
+  historical bug — while the top panel would still look perfect.
+
+## The hardware tests behind it
+
+From `hardware_tests/test_timing_characterization_iio.py`, required
+(no skips) by the evidence verifier on every labgrid run:
+
+* `test_timed_gpio_staircase_executes_with_zero_reported_skew` — all
+  steps `EXECUTED` at their exact requested tick; `late_count` and
+  `overflow_count` unchanged.
+* `test_timed_gpio_staircase_wall_clock_tracks_tick_schedule` — the
+  arrival-span ratio stays within tolerance of 1.0.
+
+The same runner logic is exercised in CI simulation by
+`tests/test_timing_helpers.py` against a fake scheduler — including a
+configuration whose real clock disagrees with its advertised one,
+proving the wall-clock check catches what completion records cannot.
+
+## Related pages
+
+* {doc}`example-timebase-calibration` — the companion measurement this
+  check builds on.
+* {doc}`hdl-model-simulation` — the same burst pattern in pure
+  simulation.
+* {doc}`hdl-axi-timed-command-scheduler` — completion-window register
+  semantics.
+* {doc}`nco-hop-poc` — the FFH flow that motivated live completion
+  collection.

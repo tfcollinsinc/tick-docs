@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="The tick.hdl_model module provides a register-level Python model of the initial AXI-Lite HDL scheduler IP. This model is used to validate host logic, driver assumptions, and command semantics before board bring-up." name="description" />
+
+    <title>HDL Model Simulation &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Examples" href="examples.html" />
+    <link rel="prev" title="Usage" href="usage.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".rst">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">HDL Model Simulation</a><ul>
+<li><a class="reference internal" href="#axitimedcommandschedulermodel">AxiTimedCommandSchedulerModel</a><ul>
+<li><a class="reference internal" href="#initialization">Initialization</a></li>
+<li><a class="reference internal" href="#gpio-commands">GPIO Commands</a></li>
+<li><a class="reference internal" href="#time-and-pps-simulation">Time and PPS Simulation</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#hdlcompletion">HdlCompletion</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="hdl-model-simulation">
+<h1>HDL Model Simulation<a class="headerlink" href="#hdl-model-simulation" title="Link to this heading"></a></h1>
+<p>The <code class="docutils literal notranslate"><span class="pre">tick.hdl_model</span></code> module provides a register-level Python model of the
+initial AXI-Lite HDL scheduler IP. This model is used to validate host logic,
+driver assumptions, and command semantics before board bring-up.</p>
+<section id="axitimedcommandschedulermodel">
+<h2>AxiTimedCommandSchedulerModel<a class="headerlink" href="#axitimedcommandschedulermodel" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">AxiTimedCommandSchedulerModel</span></code> mirrors the behavior of the
+<code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler</span></code> Verilog block. It supports GPIO command
+execution, PPS epoch alignment, and completion record reporting.</p>
+<section id="initialization">
+<h3>Initialization<a class="headerlink" href="#initialization" title="Link to this heading"></a></h3>
+<p>Initialize the model with an optional queue depth and tick frequency.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick.hdl_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">AxiTimedCommandSchedulerModel</span>
+
+<span class="c1"># Create a model matching the default HDL parameters</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AxiTimedCommandSchedulerModel</span><span class="p">(</span><span class="n">queue_depth</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">tick_hz</span><span class="o">=</span><span class="mi">250_000_000</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="gpio-commands">
+<h3>GPIO Commands<a class="headerlink" href="#gpio-commands" title="Link to this heading"></a></h3>
+<p>Submit GPIO write commands to the model. The model handles late policies
+(<code class="docutils literal notranslate"><span class="pre">execute_now</span></code> or <code class="docutils literal notranslate"><span class="pre">drop</span></code>) and maintains a completion record window.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">TargetFamily</span>
+
+<span class="c1"># Push a GPIO write command</span>
+<span class="n">model</span><span class="o">.</span><span class="n">push_gpio</span><span class="p">(</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
+    <span class="n">timestamp</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">mask</span><span class="o">=</span><span class="mh">0xFF</span><span class="p">,</span>
+    <span class="n">value</span><span class="o">=</span><span class="mh">0xAA</span><span class="p">,</span>
+    <span class="n">target_id</span><span class="o">=</span><span class="n">TargetFamily</span><span class="o">.</span><span class="n">GPIO</span><span class="p">,</span>
+    <span class="n">late_policy</span><span class="o">=</span><span class="s2">"execute_now"</span><span class="p">,</span>
+    <span class="n">report_completion</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="time-and-pps-simulation">
+<h3>Time and PPS Simulation<a class="headerlink" href="#time-and-pps-simulation" title="Link to this heading"></a></h3>
+<p>Simulate the passage of time and PPS edges to verify time synchronization logic.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Set an epoch for the next PPS edge</span>
+<span class="n">model</span><span class="o">.</span><span class="n">write_time_epoch</span><span class="p">(</span><span class="mi">2_000_000_000</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">arm_time_next_pps</span><span class="p">()</span>
+
+<span class="c1"># Trigger a PPS edge to load the epoch</span>
+<span class="n">model</span><span class="o">.</span><span class="n">pps_edge</span><span class="p">()</span>
+<span class="k">assert</span> <span class="n">model</span><span class="o">.</span><span class="n">current_time_ticks</span> <span class="o">==</span> <span class="mi">2_000_000_000</span>
+<span class="k">assert</span> <span class="n">model</span><span class="o">.</span><span class="n">time_aligned</span>
+
+<span class="c1"># Advance time to execute pending commands</span>
+<span class="n">completions</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">advance_to</span><span class="p">(</span><span class="mi">2_000_001_000</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="hdlcompletion">
+<h2>HdlCompletion<a class="headerlink" href="#hdlcompletion" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">HdlCompletion</span></code> class provides a simplified view of command results,
+matching the AXI-Lite completion registers exposed by the HDL.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">completion_pending</span><span class="p">:</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">completion</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sequence </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">sequence_id</span><span class="si">}</span><span class="s2"> status: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">status_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">ack_completion</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="usage.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Usage</a>
+    <a href="examples.html" title="Next document (Alt+Shift+RightArrow)" class="next">Examples</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

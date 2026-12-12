@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This optional rig extends the validated ADRV9009-ZU11EG Tick target with an independent, network-controlled clock and pulse source. It keeps the normal tron image unchanged unless the build explicitly opts into the pulse input." name="description" />
+
+    <title>ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on tron)" href="adrv9009-fhm-hop.html" />
+    <link rel="prev" title="ADRV9009-ZU11EG (tron) — hardware-validated via JTAG production boot" href="adrv9009-zu11eg-bringup.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a><ul>
+<li><a class="reference internal" href="#what-is-proved">What is proved</a></li>
+<li><a class="reference internal" href="#pulse-wiring-and-electrical-contract">Pulse wiring and electrical contract</a></li>
+<li><a class="reference internal" href="#clock-hookup">Clock hookup</a></li>
+<li><a class="reference internal" href="#run-and-retain-evidence">Run and retain evidence</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="adrv9009-zu11eg-ad-synchrona14-ebz-hil">
+<h1>ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL<a class="headerlink" href="#adrv9009-zu11eg-ad-synchrona14-ebz-hil" title="Link to this heading"></a></h1>
+<p>This optional rig extends the validated ADRV9009-ZU11EG Tick target with an
+independent, network-controlled clock and pulse source. It keeps the normal
+<code class="docutils literal notranslate"><span class="pre">tron</span></code> image unchanged unless the build explicitly opts into the pulse input.</p>
+<p>For a start-to-finish equipment list, wiring checklist, build/deploy commands,
+example invocation, evidence inventory, and troubleshooting table, use
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/examples/adrv9009zu11eg-synchrona/README.md" target="_blank"><code class="docutils literal notranslate"><span class="pre">examples/adrv9009zu11eg-synchrona/README.md</span></code></a>.</p>
+<section id="what-is-proved">
+<h2>What is proved<a class="headerlink" href="#what-is-proved" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">synchrona_tests/test_zu11eg_synchrona_iio.py</span></code> has three acceptance checks:</p>
+<ol class="arabic simple">
+<li><p>Program a dedicated HMC7044 output through the SYNCHRONA IIO context and
+require exact frequency readback.</p></li>
+<li><p>Require both ADRV9009 PHY devices to remain visible on the ZU11EG context
+while that clock configuration is active.</p></li>
+<li><p>Arm Tick’s next-PPS epoch, issue an HMC7044 <code class="docutils literal notranslate"><span class="pre">sysref_request</span></code>, and require
+Tick to report both <code class="docutils literal notranslate"><span class="pre">pps_present=1</span></code> and <code class="docutils literal notranslate"><span class="pre">time_aligned=1</span></code> with its counter
+reset near the requested epoch.</p></li>
+</ol>
+<p>The third check is closed-loop physical evidence: a successful result requires
+the generated pulse to cross the cable, level translator, PMOD input, FPGA
+routing, synchronizer, kernel driver, and network IIO path. The first two checks
+prove control-plane clock configuration and RF-stack coexistence. They do <strong>not</strong>
+replace a scope or frequency-counter capture when qualifying a new clock cable
+or output standard.</p>
+</section>
+<section id="pulse-wiring-and-electrical-contract">
+<h2>Pulse wiring and electrical contract<a class="headerlink" href="#pulse-wiring-and-electrical-contract" title="Link to this heading"></a></h2>
+<p>Build the ADRV9009-ZU11EG bitstream with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_SYNCHRONA_PPS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>scripts/build_adi_hdl_tick_adrv9009zu11eg.sh<span class="w"> </span>/path/to/adi-hdl
+</pre></div>
+</div>
+<p>The opt-in TCL route is:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>AD-SYNCHRONA14-EBZ SYSREF-capable CMOS output
+  -&gt; voltage translator, output side set to 1.8 V
+  -&gt; ADRV2CRR-FMC PMOD0 D0
+  -&gt; existing ZU11EG pin AW12 / LVCMOS18
+  -&gt; existing EMIO gpio_i[12]
+  -&gt; Tick pps_in
+</pre></div>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not connect a 3.3 V SYNCHRONA CMOS output directly to PMOD0 D0. The
+ADRV2CRR-FMC constraint for this bank is <strong>LVCMOS18</strong>. Use a translator whose
+output is explicitly set to 1.8 V, verify common ground, and verify the idle
+level before connecting the board.</p>
+</div>
+<p>The normal build leaves <code class="docutils literal notranslate"><span class="pre">pps_in</span></code> tied low, preserving the hardware-validated
+baseline. <code class="docutils literal notranslate"><span class="pre">TICK_SYNCHRONA_PPS=1</span></code> is recorded in ADI HDL <code class="docutils literal notranslate"><span class="pre">summary.txt</span></code> as
+<code class="docutils literal notranslate"><span class="pre">synchrona_pps=1</span></code> so evidence cannot silently lose the distinction. In this
+variant, the generated top-level HDL also forces PMOD0 D0’s IOBUF tri-state
+high. PS GPIO software can read <code class="docutils literal notranslate"><span class="pre">gpio_i[12]</span></code> but cannot drive the pin against
+the external translator.</p>
+<p>The selected SYNCHRONA HMC7044 output must be configured by its device tree as
+a SYSREF/pulse-capable channel. <code class="docutils literal notranslate"><span class="pre">sysref_request</span></code> is a momentary request for the
+device-tree-configured pulse sequence. The HMC7044 pulse-generator mode selects
+one, two, four, eight, or sixteen pulses, or continuous operation; it is not an
+arbitrary timestamped waveform generator. Merely writing the attribute is not
+considered a pass—the Tick epoch transition is the observer.</p>
+<p>Tick samples <code class="docutils literal notranslate"><span class="pre">pps_in</span></code> with a two-flop synchronizer clocked at 100 MHz. Qualify
+the translated pulse at the PMOD connector with a scope before connection and
+require a <strong>minimum 30 ns high time</strong> (three Tick clock periods). The HIL runner
+requires this measured/guaranteed value through <code class="docutils literal notranslate"><span class="pre">--pulse-high-ns</span></code> and rejects a
+shorter pulse. Pulse count alone is not a substitute for the high-time
+contract: several narrow asynchronous pulses can all miss the destination
+clock.</p>
+</section>
+<section id="clock-hookup">
+<h2>Clock hookup<a class="headerlink" href="#clock-hookup" title="Link to this heading"></a></h2>
+<p>Choose a dedicated SYNCHRONA output whose electrical standard matches the
+receiver. The SYNCHRONA has LVPECL, LVDS, and CMOS-populated outputs; the output
+frequency must be an exact divisor supported by the active HMC7044 VCO. Pass the
+IIO channel ID (for example <code class="docutils literal notranslate"><span class="pre">altvoltage7</span></code>), not the enclosure’s <code class="docutils literal notranslate"><span class="pre">CH&lt;n&gt;</span></code> label,
+to the runner.</p>
+<p>For a full external-clock qualification, cable the appropriate differential
+outputs into the ADRV2CRR-FMC clock-distribution topology and use the matching
+ADI Linux device tree. ADI’s upstream multi-SoM primary clock-distribution DTS
+shows the supported pattern, including SYNCHRONA HMC7044 outputs feeding the
+carrier clock tree:</p>
+<p><a class="icon link reference external" href="https://github.com/analogdevicesinc/linux/blob/main/arch/arm64/boot/dts/xilinx/zynqmp-adrv9009-zu11eg-revb-adrv2crr-fmc-revb-sync-fmcomms8-jesd204-fsm-multisom-primary-clockdist.dts" target="_blank">https://github.com/analogdevicesinc/linux/blob/main/arch/arm64/boot/dts/xilinx/zynqmp-adrv9009-zu11eg-revb-adrv2crr-fmc-revb-sync-fmcomms8-jesd204-fsm-multisom-primary-clockdist.dts</a></p>
+<p>The official SYNCHRONA reference-design documentation describes its output
+standards, channel connector mapping, and IIO/GUI control surface:</p>
+<p><a class="icon link reference external" href="https://github.com/analogdevicesinc/documentation/tree/main/docs/solutions/reference-designs/ad-synchrona14-ebz" target="_blank">https://github.com/analogdevicesinc/documentation/tree/main/docs/solutions/reference-designs/ad-synchrona14-ebz</a></p>
+<p>Writing an IIO channel <code class="docutils literal notranslate"><span class="pre">frequency</span></code> only changes a divider supported by the
+currently active clock tree. For a complete 14-output reconfiguration, use the
+<code class="docutils literal notranslate"><span class="pre">tfcollins/synchrona-webui</span></code> solve/apply API. Stage the generated plan with
+<code class="docutils literal notranslate"><span class="pre">activate:</span> <span class="pre">&quot;next_boot&quot;</span></code> unless a disruptive live overlay change is explicitly
+intended, then reboot and wait for AD9545/HMC7044 lock before booting the DUT.
+The WebUI API does not replace IIO <code class="docutils literal notranslate"><span class="pre">sysref_request</span></code> for the runtime trigger.</p>
+<p>The upstream multi-SoM DTS above uses a different ownership model: the ZU11EG
+directly controls the external HMC7044 over SPI after the SYNCHRONA Raspberry Pi
+is disconnected with the board’s EN jumper. Do not combine that direct-SPI mode
+with the standalone network-IIO topology used by this test runner.</p>
+<p>For shared automation, model the ZU11EG and SYNCHRONA as one exclusive fixture
+or labgrid place. Retuning a separately reservable clock box while another job
+owns the DUT can invalidate both tests.</p>
+</section>
+<section id="run-and-retain-evidence">
+<h2>Run and retain evidence<a class="headerlink" href="#run-and-retain-evidence" title="Link to this heading"></a></h2>
+<p>First inspect the contexts and choose an output channel that is dedicated to
+this rig:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>iio_attr<span class="w"> </span>-u<span class="w"> </span>ip:&lt;synchrona&gt;<span class="w"> </span>-d
+iio_attr<span class="w"> </span>-u<span class="w"> </span>ip:&lt;synchrona&gt;<span class="w"> </span>-c<span class="w"> </span>hmc7044
+</pre></div>
+</div>
+<p>Then run:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/run_zu11eg_synchrona_tests.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tick-uri<span class="w"> </span>ip:&lt;tron-board&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--synchrona-uri<span class="w"> </span>ip:&lt;synchrona&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--clock-channel<span class="w"> </span>altvoltage7<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--clock-hz<span class="w"> </span><span class="m">10000000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pulse-high-ns<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--evidence-dir<span class="w"> </span>/tmp/tick-zu11eg-synchrona-evidence
+</pre></div>
+</div>
+<p>The runner intentionally writes the requested frequency. Do not select a
+channel shared with unrelated equipment. It preserves:</p>
+<ul class="simple">
+<li><p>repository commit and wiring contract in <code class="docutils literal notranslate"><span class="pre">summary.txt</span></code>;</p></li>
+<li><p>both IIO device/attribute surfaces;</p></li>
+<li><p>the selected clock-channel dump;</p></li>
+<li><p>the qualified pulse high time;</p></li>
+<li><p>pytest console log;</p></li>
+<li><p>JUnit XML for all three HIL checks.</p></li>
+</ul>
+<p>The suite is separate from <code class="docutils literal notranslate"><span class="pre">hardware_tests/</span></code> because it requires a second IIO
+context and physical wiring. Baseline <code class="docutils literal notranslate"><span class="pre">mini2</span></code> or <code class="docutils literal notranslate"><span class="pre">tron</span></code> runs therefore do not
+turn missing SYNCHRONA equipment into skips or false passes.</p>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="adrv9009-zu11eg-bringup.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a>
+    <a href="adrv9009-fhm-hop.html" title="Next document (Alt+Shift+RightArrow)" class="next">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

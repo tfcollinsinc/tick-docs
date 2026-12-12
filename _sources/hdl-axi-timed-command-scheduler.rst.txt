@@ -1,0 +1,452 @@
+AXI Timed Command Scheduler IP
+==============================
+
+The ``axi_timed_command_scheduler`` is an AXI-Lite IP that maintains a 64-bit
+device-time counter, accepts a queue of timestamped command descriptors from
+software, and dispatches each command to the correct FPGA-fabric output on
+the cycle the timestamp comes due. It is the FPGA half of the Tick
+timed-command primitive described in :doc:`architecture-proposal`; the host
+side is the libiio attribute surface exposed by
+:doc:`driver-axi-timed-command-scheduler`.
+
+.. note::
+
+   This is the HDL IP core documentation. For the Linux device driver
+   that binds to this IP — devicetree bindings and IIO attributes — see
+   :doc:`driver-axi-timed-command-scheduler` (also linked from
+   `Software Support`_ below). For the byte-exact descriptor and
+   completion wire contract, see :doc:`command-interface`.
+
+Features
+--------
+
+* 64-bit free-running device-time counter, optionally synchronized to a PPS
+  edge with a programmable epoch tick value (``time_epoch_ticks`` +
+  ``arm_time_next_pps``).
+* Configurable command FIFO depth (``QUEUE_DEPTH``, default 16) with
+  timestamp-ordered insertion and submission-order tie-break.
+* Four hard-timed command families dispatched in a single design:
+
+  * ``GPIO_WRITE`` (``0x0001``) — registered ``gpio_out`` mask/value update.
+  * ``MARKER_PULSE`` (``0x0002``) — single-cycle pulse on a selected
+    ``marker_out`` line.
+  * ``STREAM_GATE`` (``0x0003``) — latched enable bit on a selected
+    ``stream_gate_en`` line.
+  * ``TDD_SYNC`` (``0x0004``) — single-cycle pulse on a selected
+    ``tdd_sync_o`` line plus optional ``tdd_start_o`` pulse.
+
+* Three late-arrival policies per descriptor (``LATE_DROP``,
+  ``LATE_EXECUTE_NOW``, late-deferred-with-report) selectable via descriptor
+  flags.
+* One-entry host-visible completion window with ``REPORT_COMPLETION``
+  gating, ``LATE_EXECUTED`` and ``BAD_DESCRIPTOR`` status codes, and a
+  ``command_irq`` output for interrupt-driven host polling.
+* Counters for late, overflow, and queue-level events; ``flush_queue`` and
+  ``reset_counters`` control bits for clean bring-up.
+* Finite and indefinite retained-slot repetition. ``args[2]`` is the total
+  count (zero means indefinite), ``args[3]`` is the nonzero period, and
+  completion ``detail`` identifies each occurrence. A reported repeat pauses
+  behind the one-entry completion window until the host acknowledges it.
+
+Control surface
+---------------
+
+The diagram below shows what the IP actually drives in the broader
+AD9081 + ZCU102 design. The processing system (PS, left) submits
+command descriptors over AXI-Lite and reads completions back; that
+path is *not* sample-accurate. Inside the IP (right) the 64-bit
+device-time counter, timestamp FIFO, and command decoder cooperate to
+fire one of four hard-timed target families on the exact tick a
+descriptor's timestamp comes due. The lower band traces each family
+through its FPGA-fabric route to the converter, DMA, or external
+observer it ultimately controls.
+
+.. raw:: html
+   :file: _static/images/tick-ip-control-surface.svg
+
+Reading the diagram column-by-column:
+
+* **gpio_out[31:0]** drives the FMC LA-pin overrides patched into the
+  AD9081 reference design's ``system_top.v``. The NCO-hop PoC
+  (:doc:`nco-hop-poc`) uses the low four bits to flip the AD9081's
+  FFH GPIO inputs and therefore the active NCO FTW.
+* **marker_out[15:0]** produces a single-cycle pulse on the cycle the
+  timestamp comes due. Pinned to FMC test points or MIO, these are
+  the "scope trigger" / cross-board sync edges.
+* **stream_gate_en[7:0]** is a latched enable level. Inserted in the
+  AXI-Stream path it gates DMA tready / channel enable, so RX or TX
+  data flow can be started and stopped on tick boundaries without
+  software in the loop.
+* **tdd_sync_o / tdd_start_o** feed the ADI ``axi_tdd`` core's
+  ``sync_in`` and ``start_in`` inputs, which aligns the DAC framing
+  edges to the Tick device-time epoch — the prerequisite for
+  TX-sample-accurate hopping.
+
+The four output families are all dispatched purely in PL. Hop
+accuracy is bounded only by the FPGA clock period, independent of
+how much jitter the descriptor write took to arrive on AXI-Lite.
+
+Files
+-----
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Path
+     - Description
+   * - ``hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v``
+     - SystemVerilog top module: AXI-Lite slave, FIFO, dispatch FSM, PPS
+       synchronizer.
+   * - ``hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler_ip.tcl``
+     - Vivado IP packaging script
+       (``ipx::package_project``).
+   * - ``hdl/projects/ad9081_fmca_ebz/zcu102/tick_ad9081_zcu102.tcl``
+     - AD9081/ZCU102 block-design integration: AXI clock/reset, PPS
+       tie-off, ``ad_cpu_interconnect``-mapped AXI-Lite at
+       ``0x40010000`` (PS address ``0x80010000``), ``ad_cpu_interrupt``
+       to PS GIC slot ``ps-14`` (``ps-13`` collides with the base
+       design's RX DMA interrupt), and the
+       ``tick_nco_select_slice`` (7-bit ffh index) and
+       ``tick_hop_strobe_slice`` xlslices carrying the FFH hop bus
+       used by the :doc:`nco-hop-poc` flow.
+   * - ``hdl/sim/tb_axi_timed_command_scheduler.v``
+     - Self-checking testbench exercising every command family, every late
+       policy, the completion backpressure window, and the PPS-epoch
+       load path.
+
+Configuration Parameters
+------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 12 16 44
+
+   * - Parameter
+     - Default
+     - Range
+     - Description
+   * - ``AXI_DATA_WIDTH``
+     - 32
+     - 32
+     - AXI-Lite data width. Only 32 is supported.
+   * - ``AXI_ADDR_WIDTH``
+     - 12
+     - 12
+     - AXI-Lite address width. 4 KB register window.
+   * - ``QUEUE_DEPTH``
+     - 16
+     - 1..255
+     - Number of descriptor slots in the timestamp-ordered FIFO.
+   * - ``GPIO_WIDTH``
+     - 32
+     - 1..32
+     - Width of the registered ``gpio_out`` bus.
+   * - ``MARKER_COUNT``
+     - 8
+     - 1..32
+     - Width of the ``marker_out`` bus. Each ``MARKER_PULSE`` command
+       selects a bit via ``args[0]``.
+   * - ``STREAM_GATE_COUNT``
+     - 8
+     - 1..32
+     - Width of the ``stream_gate_en`` bus. Each ``STREAM_GATE`` command
+       selects a bit via ``args[0]`` and writes its level via ``args[1][0]``.
+   * - ``AXI_TDD_INSTANCES``
+     - 4
+     - 1..32
+     - Width of the ``tdd_sync_o`` / ``tdd_start_o`` buses. Each
+       ``TDD_SYNC`` command selects a bit via ``args[0]``.
+   * - ``TIME_TICK_HZ``
+     - 250_000_000
+     - any
+     - Counter tick rate in Hz. Exposed via ``REG_TICK_HZ`` so host software
+       can convert seconds to ticks. Must match ``s_axi_aclk``.
+
+Interface
+---------
+
+.. hdl-component-diagram::
+   :path: hdl/library/axi_timed_command_scheduler
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 12 56
+
+   * - Port
+     - Direction
+     - Description
+   * - ``s_axi_aclk``
+     - in
+     - AXI-Lite + scheduler clock. Drives ``current_time_ticks``.
+   * - ``s_axi_aresetn``
+     - in
+     - Active-low reset, synchronous to ``s_axi_aclk``.
+   * - ``s_axi_*`` AXI-Lite signals
+     - mixed
+     - Standard ``xilinx.com:interface:aximm:1.0`` slave (AW, W, B, AR, R
+       channels) for register reads, descriptor staging, and
+       ``REG_DESC_PUSH`` / ``REG_COMP_POP`` strobes.
+   * - ``pps_in``
+     - in
+     - Optional PPS input. Synchronized with a two-FF chain
+       (``pps_meta``/``pps_sync``) and edge-detected via ``pps_sync_d``.
+       The first rising edge after ``arm_time_next_pps`` loads
+       ``current_time_ticks`` from ``time_epoch_ticks`` and asserts
+       ``time_aligned``.
+   * - ``gpio_out[GPIO_WIDTH-1:0]``
+     - out, reg
+     - Registered general-purpose output bus updated atomically by
+       ``GPIO_WRITE`` commands.
+   * - ``marker_out[MARKER_COUNT-1:0]``
+     - out, reg
+     - Single-cycle pulses produced by ``MARKER_PULSE`` commands.
+       Default-cleared every clock; reasserted only when a marker fires.
+   * - ``stream_gate_en[STREAM_GATE_COUNT-1:0]``
+     - out, reg
+     - Latched per-bit enable levels updated atomically by
+       ``STREAM_GATE`` commands.
+   * - ``tdd_sync_o[AXI_TDD_INSTANCES-1:0]``
+     - out, reg
+     - Single-cycle sync pulses produced by ``TDD_SYNC`` commands.
+       Default-cleared every clock.
+   * - ``tdd_start_o[AXI_TDD_INSTANCES-1:0]``
+     - out, reg
+     - Single-cycle start pulses, asserted alongside ``tdd_sync_o`` when
+       ``args[1][0]`` of a ``TDD_SYNC`` command is set.
+   * - ``command_irq``
+     - out, reg
+     - Asserts while a completion record is pending in the one-entry
+       completion window. Wire to the PS GIC via the ADI
+       ``ad_cpu_interrupt`` helper.
+
+Theory of Operation
+-------------------
+
+The scheduler treats every command as a deferred AXI write. Software stages
+a 48-byte command descriptor into the descriptor window (``REG_DESC_0``
+through ``REG_DESC_11``), strobes ``REG_DESC_PUSH``, and the IP either
+queues the descriptor for a future tick or executes it immediately:
+
+.. mermaid::
+
+   stateDiagram-v2
+       [*] --> Disabled: aresetn
+       Disabled --> Enabled: write CONTROL.ENABLE
+       Enabled --> Queued: push future descriptor
+       Enabled --> Late: push past descriptor
+       Late --> Reported: LATE_DROP or bad desc, publish
+       Late --> Executed: LATE_EXECUTE_NOW, window free
+       Late --> Queued: LATE_EXECUTE_NOW, window busy
+       Queued --> Executed: due tick reached
+       Executed --> Reported: REPORT_COMPLETION set
+       Reported --> Enabled: host ack via REG_COMP_POP
+       Executed --> Enabled: REPORT_COMPLETION clear
+
+Every active edge of ``s_axi_aclk`` runs the same combinational gate:
+``enabled && !control_flush_active && !due_command_blocked_by_completion &&
+queue_level != 0 && q_timestamp[0] <= current_time_ticks``. When the gate
+fires, the head-of-queue descriptor is dispatched to the family-specific
+output (GPIO mask/value, marker pulse, stream-gate level, or TDD pulse) on
+the same cycle, the queue shifts down by one, and (if
+``REPORT_COMPLETION`` is set) a completion record is latched into
+``completion_words[0..7]`` with ``completion_valid`` raised.
+
+The completion window is one entry deep on purpose: it forces the host
+into a strictly accountable, software-paced read path that surfaces every
+late or dropped descriptor on equal footing with executed ones. While a
+reported completion is pending, any subsequent reported command in the
+queue waits; unreported commands continue to execute and only update their
+target. The full set of late/overflow/rejection semantics is documented
+in :doc:`command-interface`.
+
+Detailed Description
+--------------------
+
+**Descriptor staging.** Software writes 12 32-bit words into
+``REG_DESC_0..11`` in any order, then writes any value with byte-lane 0
+asserted to ``REG_DESC_PUSH``. The push handler validates the descriptor
+header (``version == 1``, ``size == 48``), the flags mask, and the
+``command_id`` / ``target_id`` family rule. Invalid descriptors publish a
+``BAD_DESCRIPTOR`` completion (if ``REPORT_COMPLETION`` is set and the
+completion window is free) or increment ``overflow_count`` and drop
+otherwise.
+
+**Timestamp ordering.** Each valid push inserts the descriptor at the
+correct position in a depth-``QUEUE_DEPTH`` sorted array, keyed on
+``timestamp_ticks``. Same-timestamp descriptors keep submission order
+(FIFO), so a host can stage a multi-command burst at a single tick without
+caring about insertion order beyond the high-level intent.
+
+**Late policies.** A descriptor whose ``timestamp_ticks`` is already past
+``current_time_ticks`` at push time triggers the late path:
+
+* ``LATE_DROP`` — increment ``late_count``, publish a ``LATE_DROPPED``
+  completion when the window is free, otherwise increment
+  ``overflow_count`` and discard.
+* ``LATE_EXECUTE_NOW`` with completion window free — execute on the
+  push cycle, increment ``late_count``, publish a ``LATE_EXECUTED``
+  completion if ``REPORT_COMPLETION`` is set.
+* ``LATE_EXECUTE_NOW`` with completion window busy (reported pending) —
+  queue the descriptor with ``q_late_on_submit[i]=1`` so that when the
+  window frees, it fires with ``status = LATE_EXECUTED`` and
+  ``executed_timestamp_ticks`` set to the actual run tick.
+
+**Family dispatch.** All four command families share the same FIFO. The
+RTL ``case`` on ``q_command_id[0]`` selects the family-specific update:
+
+* ``GPIO_WRITE``: ``gpio_out <= (gpio_out & ~args[0]) | (args[1] & args[0])``.
+* ``MARKER_PULSE``: ``marker_out[args[0]] <= 1'b1`` for one cycle.
+* ``STREAM_GATE``: ``stream_gate_en[args[0]] <= args[1][0]``.
+* ``TDD_SYNC``: ``tdd_sync_o[args[0]] <= 1'b1`` and if ``args[1][0]``,
+  ``tdd_start_o[args[0]] <= 1'b1``, both for one cycle.
+
+**PPS epoch alignment.** ``arm_time_next_pps`` arms a one-shot
+``pps_arm_next`` latch. The first rising edge of ``pps_sync`` after the
+arm replaces ``current_time_ticks`` with ``time_epoch_ticks`` and
+asserts ``time_aligned``, then clears the arm. Subsequent PPS edges are
+ignored until rearmed.
+
+Register Map
+------------
+
+All multi-byte fields are 32-bit little-endian, accessed via
+``s_axi_aclk``-synchronous AXI-Lite reads and writes. The full
+descriptor wire layout is documented in
+:doc:`command-interface`.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 32 18 36
+
+   * - Offset
+     - Name
+     - Access
+     - Description
+   * - ``0x000``
+     - ``REG_ID``
+     - RO
+     - Identification word: ASCII ``"TICK"`` (``0x5449434B``).
+   * - ``0x004``
+     - ``REG_VERSION``
+     - RO
+     - IP version (``0x00010000`` = 1.0).
+   * - ``0x008``
+     - ``REG_FEATURES``
+     - RO
+     - Capability bitmap. Bit 0 = ``GPIO_TARGET``, 1 = ``PPS_EPOCH``,
+       2 = ``MARKER_TARGET``, 3 = ``STREAM_GATE_TARGET``,
+       4 = ``AXI_TDD_TARGET``.
+   * - ``0x010``
+     - ``REG_CONTROL``
+     - RW
+     - Bit 0 = ``ENABLE``, bit 1 = ``FLUSH_QUEUE`` (self-clearing),
+       bit 2 = ``RESET_COUNTERS`` (self-clearing), bit 3 =
+       ``ARM_TIME_NEXT_PPS`` (self-clearing).
+   * - ``0x020``
+     - ``REG_TIME_LO``
+     - RW
+     - Lower 32 bits of ``current_time_ticks``. Writing resets the
+       counter; reading captures atomically via the AXI-Lite read.
+   * - ``0x024``
+     - ``REG_TIME_HI``
+     - RW
+     - Upper 32 bits of ``current_time_ticks``.
+   * - ``0x028``
+     - ``REG_TICK_HZ``
+     - RO
+     - The ``TIME_TICK_HZ`` parameter value.
+   * - ``0x030``
+     - ``REG_TIME_EPOCH_LO``
+     - RW
+     - Lower 32 bits of ``time_epoch_ticks`` loaded on the next armed
+       PPS edge.
+   * - ``0x034``
+     - ``REG_TIME_EPOCH_HI``
+     - RW
+     - Upper 32 bits of ``time_epoch_ticks``.
+   * - ``0x040``
+     - ``REG_PPS_STATUS``
+     - RO
+     - Bit 0 = ``pps_present`` (a synchronized PPS edge arrived within the
+       configured live timeout). Bit 1 = ``time_aligned`` (the most recent
+       armed PPS edge loaded the epoch). Bit 2 = ``pps_seen`` (a PPS edge has
+       been detected since reset).
+   * - ``0x060``
+     - ``REG_QUEUE_STATUS``
+     - RO
+     - Bits[7:0] = ``queue_level``; bits[15:8] = ``QUEUE_DEPTH``; bit 16 =
+       ``completion_valid``. Read completion words only while bit 16 is set.
+   * - ``0x064``
+     - ``REG_LATE_COUNT``
+     - RO
+     - Saturating counter of descriptors that took the late path.
+   * - ``0x068``
+     - ``REG_OVERFLOW_COUNT``
+     - RO
+     - Saturating counter of overflow events (queue full or completion
+       window busy when a report was due).
+   * - ``0x080..0x0AC``
+     - ``REG_DESC_0..11``
+     - RW
+     - 12-word descriptor staging window. Written before a
+       ``REG_DESC_PUSH``.
+   * - ``0x0BC``
+     - ``REG_DESC_PUSH``
+     - WO
+     - Writing any value with byte-lane 0 asserted commits the staged
+       descriptor.
+   * - ``0x100..0x11C``
+     - ``REG_COMP_0..7``
+     - RO
+     - Completion-record window, valid when a completion is pending.
+       Returns ``0`` when ``completion_valid`` is clear.
+       Field-by-field layout in :doc:`command-interface`.
+   * - ``0x120``
+     - ``REG_COMP_POP``
+     - WO
+     - Writing any value with byte-lane 0 asserted pops the pending
+       completion and frees the window.
+
+Software Support
+----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 20 58
+
+   * - Driver
+     - Framework
+     - Notes
+   * - :doc:`driver-axi-timed-command-scheduler`
+     - Linux IIO
+     - Out-of-tree platform driver
+       (``kernel/axi_timed_command_scheduler.c``) binding
+       ``compatible = "adi,axi-timed-command-scheduler-1.0"``. Exposes
+       the register window as IIO device attributes: descriptor
+       submission (``command_descriptor``), the completion window
+       (``completion_*`` / ``completion_ack``), device-time
+       (``current_time_ticks`` / ``time_tick_hz``), and status counters.
+   * - No-OS
+     - bare-metal
+     - Not provided. Host software drives the IP over AXI-Lite directly
+       against the `Register Map`_ above, or through the Linux driver.
+
+The 48-byte descriptor and completion records the register window
+transports are defined once in :doc:`command-interface` and mirrored by
+the :mod:`tick` Python model, the UAPI header, and the RTL, with
+cross-artifact contract tests keeping them in lock-step.
+
+References
+----------
+
+* :doc:`command-interface` — Descriptor and completion wire contract.
+* :doc:`architecture-proposal` — Scope, goals, and timing authority.
+* :doc:`integration-plan` — Block-design insertion and clocking
+  details.
+* :doc:`verification-plan` — Required evidence at each integration
+  step.
+* :doc:`driver-axi-timed-command-scheduler` — Companion Linux IIO
+  driver.
+* :doc:`nco-hop-poc` — End-to-end PoC using the GPIO output for AD9081
+  NCO profile hopping.

@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Device-tree include fragment for the ADRV9009-ZU11EG / ADRV2CRR-FMC
+ * (labgrid place `tron`) Tick prototype.
+ *
+ * Base hardware design: analogdevicesinc/hdl hdl_2026_r1,
+ * projects/adrv9009zu11eg/adrv2crr_fmc, with the Tick scheduler dropped in
+ * via hdl/projects/adrv9009zu11eg/
+ * tick_adrv9009zu11eg_adrv2crr_fmc.tcl. That fragment maps the IP
+ * at block-design address 0x46000000; the ZynqMP PL->PS aperture offset is
+ * +0x40000000 on this design (verified in the carrier devicetree: i2s_tx_dma
+ * BD 0x41001000 -> dma@81001000, axi_i2s_adi BD 0x42000000 -> @82000000), so
+ * the driver sees it at PS-physical 0x86000000.
+ *
+ * command_irq is wired to ps-15 in the integration TCL. As with the AD9081
+ * dtsi, `interrupts` is omitted here: the driver polls the completion window,
+ * which avoids depending on the exact GIC SPI number for ps-15. Add an
+ * `interrupts` property once an interrupt-driven driver revision needs it.
+ */
+
+/ {
+	amba_pl: amba_pl {
+		timed_command_scheduler: timed-command-scheduler@86000000 {
+			compatible = "adi,axi-timed-command-scheduler-1.0";
+			reg = <0x0 0x86000000 0x0 0x1000>;
+			clocks = <&zynqmp_clk 71>;
+			clock-names = "s_axi_aclk";
+			adi,time-tick-hz = <100000000>;
+		};
+	};
+};

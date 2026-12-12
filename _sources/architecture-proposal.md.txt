@@ -1,0 +1,186 @@
+# Architecture Proposal
+
+## Goal
+
+Build an embedded SDR timing-control prototype that gives ADI/libiio systems a
+radio-side timed command primitive similar in spirit to UHD timed commands. The
+prototype targets AD9081-FMCA-EBZ on ZCU102 using the standard ADI HDL and
+Linux stack as the baseline.
+
+```{eval-rst}
+.. raw:: html
+   :file: _static/images/architecture-proposal.svg
+```
+
+The core addition is an FPGA-resident command scheduler with a libiio-visible
+control surface. The scheduler owns device time, queues future command
+descriptors, detects late and overflow conditions, and drives timing-critical
+FPGA-local actions directly.
+
+## Baseline Facts
+
+Local twiki context checked:
+
+- `/home/tcollins/dev/twiki/wiki/concepts/Timed commands in SDR.md`
+- `/home/tcollins/dev/twiki/wiki/sources/UHD Timed Commands.md`
+- `/home/tcollins/dev/twiki/wiki/sources/AD9081 FMCA-EBZ HDL Reference Design (data path).md`
+
+External documentation checked:
+
+- ADI AD9081/AD9082 HDL project: <https://analogdevicesinc.github.io/hdl/projects/ad9081_fmca_ebz/index.html>
+- ADI AXI TDD IP: <https://analogdevicesinc.github.io/hdl/library/axi_tdd/index.html>
+- libiio API documentation: <https://libiio.github.io/libiio/master/libiio/index.html>
+
+Relevant baseline constraints:
+
+- The AD9081-FMCA-EBZ reference design is processor-based and keeps RX/TX data
+  movement inside the SoC through ADI JESD204, util FIFO, and AXI-DMAC blocks.
+- ZCU102 is a supported carrier for AD9081-FMCA-EBZ on FMC HPC0.
+- The prototype should preserve the standard ADI JESD204, AXI-DMAC, util FIFO,
+  IIO, libiio, and pyadi-iio paths.
+- libiio exposes devices, channels, attributes, buffers, and contexts; it does
+  not natively provide a UHD-style per-control-operation timestamp queue.
+
+## Timing Authority
+
+The scheduler IP is the first prototype's timing authority.
+
+- Maintain a 64-bit device-time counter in FPGA fabric.
+- Discipline the counter first from PPS plus 10 MHz.
+- Align or reset device time on a selected PPS edge.
+- Expose current time and lock/alignment state through IIO attributes.
+- Defer PTP-backed time to a later phase.
+
+The counter tick rate should be a synthesis-time parameter tied to a stable
+fabric clock. The driver must report the tick rate so host clients can convert
+between seconds and ticks without assuming the AD9081 sample rate.
+
+## Scheduler IP
+
+The scheduler accepts command descriptors through a queue ingress path and
+executes commands when `timestamp_ticks <= device_time_ticks`.
+
+Minimum blocks:
+
+- AXI-Lite control/status register file.
+- Command FIFO with deterministic same-timestamp ordering.
+- 64-bit time counter and PPS alignment logic.
+- Timestamp comparator and dispatch state machine.
+- Completion/status FIFO or readable completion registers.
+- Hard-timed output ports for FPGA-local actions.
+
+Queue ingress can start as AXI-Lite push registers for bring-up. If host burst
+rate becomes limiting, add an AXI-stream-style ingress or small DMA-backed
+buffer while keeping the descriptor format stable.
+
+## Command Classes
+
+Commands are divided by timing guarantee:
+
+| Class | Meaning | Examples |
+|---|---|---|
+| Hard-timed | Executed directly in FPGA fabric from scheduler time | GPIO, marker, stream gate, TDD sync/start, DDS/TX gate |
+| Pre-staged | Software configures state ahead of time; FPGA trigger selects or applies it | profile select, SPI Engine offload trigger, prepared DDS change |
+| Software-timed | Scheduler records intent/status but execution depends on Linux/driver/software latency | ordinary libiio attribute writes, non-offloaded SPI changes |
+
+Only hard-timed commands should be advertised as sample-clock deterministic in
+the first prototype.
+
+## IIO Device Model
+
+Expose the scheduler as a custom IIO device named
+`axi-timed-command-scheduler`.
+
+Recommended device attributes:
+
+| Attribute | Direction | Meaning |
+|---|---:|---|
+| `current_time_ticks` | RO | Current 64-bit scheduler time |
+| `time_tick_hz` | RO | Counter tick rate |
+| `time_aligned` | RO | Device time has been aligned to PPS |
+| `pps_present` | RO | PPS input activity detected |
+| `ref10m_locked` | RO | 10 MHz reference lock indication, if available |
+| `queue_depth` | RO | Total command FIFO entries |
+| `queue_level` | RO | Occupied entries |
+| `late_count` | RO | Number of late commands detected |
+| `overflow_count` | RO | Number of rejected commands due to full FIFO |
+| `capability_bitmap` | RO | Supported command classes and targets |
+| `completion_level` | RO | Pending completion records |
+| `arm_time_next_pps` | WO | Load configured epoch on next PPS |
+| `time_epoch_ticks` | RW | Epoch value to load on PPS |
+| `control` | RW | Enable, reset counters, flush queue |
+
+Expose command submission through an IIO buffer or binary debug/control path so
+host tools can enqueue packed descriptors without ad hoc text parsing.
+
+## Software Client
+
+Provide a small libiio client that supports:
+
+- Read current scheduler time.
+- Convert `now + offset` to absolute ticks using `time_tick_hz`.
+- Submit one or more packed command descriptors.
+- Poll completion records by `sequence_id`.
+- Print late, overflow, unsupported-target, and execution status.
+
+Initial commands:
+
+- `schedule_gpio`
+- `schedule_marker`
+- `schedule_stream_gate`
+
+## HDL Insertion Points
+
+Start from the ADI AD9081/ZCU102 design and preserve the standard data path:
+
+```{mermaid}
+graph LR
+    subgraph RX
+        ADC[AD9081 ADC] --> Deframer[JESD204 Deframer]
+        Deframer --> TransportRX[ADI Transport/FIFO]
+        TransportRX --> DMARX[AXI-DMAC]
+        DMARX --> DDRRX[DDR / IIO]
+    end
+
+    subgraph TX
+        DDRTX[DDR / IIO] --> DMATX[AXI-DMAC]
+        DMATX --> TransportTX[ADI Transport/FIFO]
+        TransportTX --> Framer[JESD204 Framer]
+        Framer --> DAC[AD9081 DAC]
+    end
+```
+
+Insert the scheduler as an AXI-Lite peripheral on the processor interconnect.
+Connect hard-timed outputs only to safe prototype targets first:
+
+- ZCU102 or mezzanine GPIO/test point.
+- Timestamp marker into a small capture/status path.
+- RX/TX stream gate wrapper at a defined point outside JESD link management.
+- AXI TDD sync/start input where compatible.
+- DDS or TX enable gate where the ADI design already has a safe control point.
+
+Do not modify JESD204 link bring-up, AXI-DMAC programming, or util FIFO behavior
+for the first proof unless a specific stream-gate insertion requires a narrow
+wrapper.
+
+## Phases
+
+1. Baseline bring-up: boot the standard AD9081/ZCU102 image and confirm libiio
+   visibility, JESD status, RX/TX buffers, and AD9081 control.
+2. FPGA-local timed proof: implement the scheduler FIFO, time counter, GPIO,
+   marker, and stream gate targets.
+3. libiio integration: expose the scheduler IIO device and example host tools.
+4. AD9081/control path: add explicitly classified converter-control
+   experiments, preferring pre-staged HDL-triggered paths.
+5. Extensions: add PTP time, VITA 49 timestamped egress, and a division of
+   labor between AXI TDD periodic slot control and sparse one-shot scheduling.
+
+## Non-Goals
+
+- Do not claim ordinary libiio attribute writes become RF sample-precision
+  timed commands.
+- Do not replace the ADI data path or JESD204 infrastructure.
+- Do not make PTP required for the first ZCU102 proof.
+- Do not schedule master-clock or JESD reconfiguration changes as hard-timed
+  events.
+

@@ -1,0 +1,213 @@
+# Repeating Tasks
+
+A repeating task submits one descriptor and asks the FPGA scheduler to execute
+that same action at a fixed device-time period. Use it when every occurrence has
+the same command, target, and payload—for example, emitting a marker every
+millisecond or applying the same GPIO write three times. The host is not in the
+execution-time path after submission.
+
+Tick supports finite and indefinite repeats when the device advertises
+`Capability.REPEAT` (`TICK_CAP_REPEAT`, bit 7). A repeat retains **one queue
+slot for its entire lifetime**.
+
+## Run a finite repeat in simulation
+
+The repository includes
+[`examples/repeating_tasks.py`](https://github.com/tfcollins/tick/blob/main/examples/repeating_tasks.py),
+which schedules three GPIO writes 100 ms apart on a 100 MHz timebase:
+
+```bash
+python3 examples/repeating_tasks.py
+```
+
+Expected output:
+
+```text
+occurrence=0 requested=100000000 executed=100000000
+occurrence=1 requested=110000000 executed=110000000
+occurrence=2 requested=120000000 executed=120000000
+repeat complete; queue_level=0
+```
+
+The core descriptor is:
+
+```python
+from tick import CommandDescriptor, CommandID, Flag, TargetFamily
+
+repeat = CommandDescriptor(
+    command_id=CommandID.GPIO_WRITE,
+    target_id=TargetFamily.GPIO,
+    timestamp_ticks=100_000_000,  # occurrence zero
+    flags=Flag.REPEAT | Flag.REPORT_COMPLETION | Flag.LATE_EXECUTE_NOW,
+    sequence_id=42,
+    args=(
+        0xFF,  # args[0]: GPIO mask
+        0x5A,  # args[1]: GPIO value
+        3,  # args[2]: total occurrences
+        10_000_000,  # args[3]: period ticks (100 ms at 100 MHz)
+    ),
+)
+```
+
+`timestamp_ticks` is the requested time for occurrence zero. `args[2]` is the
+total count, not the number of repetitions after the first occurrence.
+`args[3]` must be nonzero. The descriptor's `repeat_count` and
+`repeat_period_ticks` properties expose those two fields for inspection.
+
+## Run a finite repeat on hardware
+
+Install Tick with the hardware dependencies and set the libiio URI for a target
+running repeat-capable Tick HDL and its matching driver:
+
+```bash
+pip install -e ".[hardware]"
+export TICK_IIO_URI=ip:<target-address>
+iio_attr -u "$TICK_IIO_URI" -d axi-timed-command-scheduler capability_bitmap
+```
+
+The capability bitmap must include `0x80`. This complete script submits three
+GPIO occurrences two seconds apart and validates every completion:
+
+```python
+import os
+import subprocess
+import time
+
+from tick import Capability, CommandDescriptor, CommandID, Flag, Status, TargetFamily
+
+URI = os.environ["TICK_IIO_URI"]
+DEVICE = "axi-timed-command-scheduler"
+
+
+def attr(name: str, value: str | None = None) -> str:
+    command = ["iio_attr", "-u", URI, "-d", DEVICE, name]
+    if value is not None:
+        command.append(value)
+    return subprocess.run(
+        command,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=20,
+    ).stdout
+
+
+def read_int(name: str) -> int:
+    return int(attr(name).strip().split()[-1], 0)
+
+
+def descriptor_words(descriptor: CommandDescriptor) -> str:
+    payload = descriptor.pack()
+    return ",".join(
+        f"0x{int.from_bytes(payload[offset : offset + 4], 'little'):08x}"
+        for offset in range(0, len(payload), 4)
+    )
+
+
+capabilities = read_int("capability_bitmap")
+if not capabilities & Capability.REPEAT:
+    raise RuntimeError("loaded Tick image does not support repeating tasks")
+
+tick_hz = read_int("time_tick_hz")
+period_ticks = 2 * tick_hz
+start_ticks = read_int("current_time_ticks") + tick_hz
+repeat = CommandDescriptor(
+    command_id=CommandID.GPIO_WRITE,
+    target_id=TargetFamily.GPIO,
+    timestamp_ticks=start_ticks,
+    flags=Flag.REPEAT | Flag.REPORT_COMPLETION | Flag.LATE_EXECUTE_NOW,
+    sequence_id=42,
+    args=(0xFF, 0x5A, 3, period_ticks),
+)
+
+# Clear a stale completion before submitting. This does not flush the queue.
+attr("completion_ack", "1")
+attr("command_descriptor", descriptor_words(repeat))
+
+for occurrence in range(3):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if (
+            read_int("completion_sequence_id") == repeat.sequence_id
+            and read_int("completion_status") == Status.EXECUTED
+        ):
+            break
+        time.sleep(0.01)
+    else:
+        raise TimeoutError(f"no completion for occurrence {occurrence}")
+
+    expected = start_ticks + occurrence * period_ticks
+    assert read_int("completion_requested_timestamp_ticks") == expected
+    assert read_int("completion_executed_timestamp_ticks") == expected
+    assert read_int("completion_detail") == occurrence
+    print(f"occurrence {occurrence} executed at tick {expected}")
+
+    # REPORT_COMPLETION uses a one-entry window. Acknowledge every occurrence
+    # so the next reported occurrence can execute.
+    attr("completion_ack", "1")
+
+assert read_int("queue_level") == 0
+```
+
+Use a period long enough for the host to read and acknowledge each completion.
+The physical HIL test uses a two-second period because network-backed sysfs
+reads occur between occurrences. If per-occurrence records are unnecessary,
+omit `REPORT_COMPLETION`; the task then runs without completion-window
+backpressure.
+
+## Schedule an indefinite repeat
+
+Set `args[2]` to zero while keeping `Flag.REPEAT` and a nonzero period:
+
+```python
+indefinite = CommandDescriptor(
+    command_id=CommandID.MARKER_PULSE,
+    target_id=TargetFamily.MARKER,
+    timestamp_ticks=start_ticks,
+    flags=Flag.REPEAT | Flag.LATE_EXECUTE_NOW,
+    sequence_id=43,
+    args=(0, 1, 0, period_ticks),
+)
+
+assert indefinite.repeat_count is None
+```
+
+An indefinite repeat keeps its queue slot until reset or queue flush. Tick does
+not currently cancel one sequence independently. To stop it through IIO:
+
+```bash
+iio_attr -u "$TICK_IIO_URI" -d axi-timed-command-scheduler flush_queue 1
+```
+
+`flush_queue` stops **all** pending one-shots and repeat continuations, so do not
+use it as though it only cancels the indefinite series.
+
+## Completion and lateness behavior
+
+When `REPORT_COMPLETION` is set, each occurrence produces a completion with:
+
+- the repeat's unchanged `sequence_id`;
+- that occurrence's requested and executed timestamps; and
+- its zero-based occurrence index in `completion_detail` (modulo 2^32).
+
+Lateness is evaluated independently for each occurrence:
+
+- `LATE_EXECUTE_NOW` executes one late occurrence at the current tick;
+- `LATE_DROP`, or no explicit late flag, drops that occurrence; and
+- either policy consumes one finite occurrence and rebases the next request to
+  `current_time_ticks + period_ticks`, avoiding an unbounded catch-up burst.
+
+A 64-bit timestamp overflow while scheduling the next occurrence terminates the
+series with `Status.REPEAT_OVERFLOW`.
+
+## Choosing between repeats and queued one-shots
+
+Use a repeat when the command payload and period are constant. Queue separate
+one-shot descriptors when values, targets, or intervals change between
+occurrences. Repeats are queue-efficient, but their command, target,
+`args[0:1]`, flags, and sequence ID remain fixed for the series.
+
+For the wire-level contract and status values, see
+{doc}`command-interface`. For the validated ADRV9009-ZU11EG physical workflow,
+see {doc}`adrv9009-zu11eg-bringup`.

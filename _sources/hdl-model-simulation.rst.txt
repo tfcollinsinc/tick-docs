@@ -1,0 +1,78 @@
+HDL Model Simulation
+====================
+
+The ``tick.hdl_model`` module provides a register-level Python model of the
+initial AXI-Lite HDL scheduler IP. This model is used to validate host logic,
+driver assumptions, and command semantics before board bring-up.
+
+AxiTimedCommandSchedulerModel
+-----------------------------
+
+The ``AxiTimedCommandSchedulerModel`` mirrors the behavior of the
+``axi_timed_command_scheduler`` Verilog block. It supports GPIO command
+execution, PPS epoch alignment, and completion record reporting.
+
+Initialization
+~~~~~~~~~~~~~~
+
+Initialize the model with an optional queue depth and tick frequency.
+
+.. code-block:: python
+
+   from tick.hdl_model import AxiTimedCommandSchedulerModel
+
+   # Create a model matching the default HDL parameters
+   model = AxiTimedCommandSchedulerModel(queue_depth=16, tick_hz=250_000_000)
+
+GPIO Commands
+~~~~~~~~~~~~~
+
+Submit GPIO write commands to the model. The model handles late policies
+(``execute_now`` or ``drop``) and maintains a completion record window.
+
+.. code-block:: python
+
+   from tick import TargetFamily
+
+   # Push a GPIO write command
+   model.push_gpio(
+       sequence_id=42,
+       timestamp=1000,
+       mask=0xFF,
+       value=0xAA,
+       target_id=TargetFamily.GPIO,
+       late_policy="execute_now",
+       report_completion=True
+   )
+
+Time and PPS Simulation
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Simulate the passage of time and PPS edges to verify time synchronization logic.
+
+.. code-block:: python
+
+   # Set an epoch for the next PPS edge
+   model.write_time_epoch(2_000_000_000)
+   model.arm_time_next_pps()
+
+   # Trigger a PPS edge to load the epoch
+   model.pps_edge()
+   assert model.current_time_ticks == 2_000_000_000
+   assert model.time_aligned
+
+   # Advance time to execute pending commands
+   completions = model.advance_to(2_000_001_000)
+
+HdlCompletion
+-------------
+
+The ``HdlCompletion`` class provides a simplified view of command results,
+matching the AXI-Lite completion registers exposed by the HDL.
+
+.. code-block:: python
+
+   if model.completion_pending:
+       result = model.completion
+       print(f"Sequence {result.sequence_id} status: {result.status_name}")
+       model.ack_completion()

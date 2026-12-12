@@ -1,0 +1,135 @@
+# Theory of operation — hard-timed RF hopping
+
+The two PoCs Tick currently ships — AD9081 NCO hopping and PlutoSDR
+fastlock hopping — look superficially different (one writes an FTW
+profile index, the other a fastlock PLL profile index) but they
+share the same underlying trick. This page explains the trick.
+
+## The latency Tick collapses
+
+A naïve "retune the RF to a new frequency at time T" path on Linux
+looks like:
+
+```
+host app             libiio TCP        IIO kernel driver     AD936x SPI       PLL settling
+   |  set_lo_freq()      |                |                       |                |
+   |-------- ms -------->|                |                       |                |
+   |                     |  attribute    |                       |                |
+   |                     |---  µs ------>|                       |                |
+   |                     |                |  SPI seq (multi-reg)  |                |
+   |                     |                |-------- 10s-100s µs ->|                |
+   |                     |                |                       |  -- 50-200 µs->|
+   |                     |                |                       |                |
+   |<--------------- "tuned" ack -- 5-50 ms typical ---------------|
+```
+
+Of that ~10-50 ms typical, **most** is in the first two arrows.
+Linux scheduling jitter and TCP round-trip time on libiio dominate;
+the actual PLL retune is the smaller part.
+
+For tone-hopping or pulsed-radar use cases that need the hop edge
+locked to a sample boundary or a PPS-derived timestamp, this is
+unacceptable.
+
+## The two converters expose a chip-side shortcut
+
+Both AD9081 and AD9363 expose a way to pre-stage RF state ahead of
+time, then trigger the actual switch from a fast path:
+
+| Chip | Mechanism | Pre-stage cost | Switch cost |
+|------|-----------|----------------|-------------|
+| AD9081 | 8 NCO profile FTW registers per DAC; `HOPF_MODE=GPIO` selects active profile from chip-side GPIO bits | ~1 ms (SPI writes) once | 1 sample edge |
+| AD9363 (AD936x) | 8 RX + 8 TX fastlock PLL profiles; `CTRL_IN[3:1]` selects the active profile (measured on an AD9361 on `lablp`) when Profile Pin Select (D1, with Mode Enable D0) of `0x25A` / `0x29A` is set (UG-671); one code selects RX and TX together | ~1-10 ms (SPI + LO retune) once per profile | ~10-20 µs PLL settle on recall |
+
+The two surfaces solve the same problem the same way: collapse the
+runtime hop into a single GPIO-pin transition.
+
+## Where Tick fits
+
+Tick contributes the **timing authority** for the switch. Specifically:
+
+1. The host pre-stages converter profiles (FTW or fastlock) once.
+   This is slow but happens out-of-band before the time-critical
+   sequence starts.
+2. The host pre-submits N timed `GPIO_WRITE` descriptors to the
+   Tick IP. Each descriptor is bound to a future `timestamp_ticks`
+   and writes a small 4-bit value (the profile index) into the low
+   bits of `gpio_out`.
+3. Wires in the PL fabric route the low 4 bits of `gpio_out` to the
+   chip's profile-select GPIO inputs (AD9081 chip GPIOs 0..3, or
+   AD9363 `CTRL_IN[3:0]`).
+4. When `current_time_ticks` reaches each descriptor's timestamp,
+   the Tick dispatcher updates `gpio_out` *on a single FPGA clock
+   edge*. The chip sees a clean 4-bit code transition.
+5. The chip applies that code to its own fast-switch surface (FFH
+   mux for AD9081, fastlock recall for AD9363) and the RF output
+   moves to the pre-staged frequency.
+
+```{mermaid}
+flowchart TB
+    Host[Host: pre-stage profiles + submit timed descriptors] --> Drv[Tick IIO driver]
+    Drv --> IP[Tick scheduler IP]
+    IP --> Slice[xlslice gpio_out: ffh index + strobe]
+    Slice --> Pin[FPGA package pin]
+    Pin --> Chip[AD9081 GPIO / AD9363 CTRL_IN]
+    Chip --> RF[RF output snaps to new profile]
+```
+
+## Why this beats software-mediated hopping
+
+The **only** latency between "Tick decides to hop" and "RF moves" is:
+
+* one FPGA clock edge for the `gpio_out` update
+* the chip's intrinsic switch latency (one sample for AD9081 FFH,
+  ~10-20 µs for AD9363 fastlock)
+
+The Linux scheduling jitter and libiio round-trip are no longer in
+the per-hop path — they only happened once, during the pre-stage
+phase before the timing-critical window started. From the dispatch
+edge inward, everything is bounded by the FPGA clock period.
+
+This is what makes Tick a "hard-timed" prototype: not because the
+descriptors are written faster, but because the timing decision is
+**moved out of software entirely**. Software's job is reduced to
+choosing future timestamps and pre-staging state.
+
+## Required wiring
+
+Hard-timed hopping is **not** automatic — it requires concrete
+physical routing of Tick's `gpio_out[3:0]` slice to the converter
+chip's profile-select GPIOs. The two ADI HDL integration paths in
+this repo provide that routing:
+
+* **AD9081/ZCU102** — `hdl/projects/ad9081_fmca_ebz/zcu102/` plus
+  `scripts/prepare_adi_hdl.py`. Drives the chip's pin-reachable
+  FFH bus (GPIO0..4 = the 5-bit hop index word, GPIO5 = the rising-edge
+  hop strobe) via FMC LA15/LA19/LA13 pins. See
+  [nco-hop-poc](nco-hop-poc.md).
+* **ADALM-PLUTO** — `hdl/projects/pluto/` plus
+  `scripts/prepare_adi_hdl_pluto.py`. Drives AD9363
+  `CTRL_IN[3:0]` (placeholder XDC — board-specific pin choice).
+  See [pluto-fastlock-hop](pluto-fastlock-hop.md).
+
+In both cases the converter SPI needs a one-time setup to put the
+chip into GPIO-driven mode; that's what
+`examples/configure_ad9081_ffh_gpio.py` and
+`examples/configure_ad9361_fastlock_gpio.py` are for.
+
+## What this pattern does **not** cover
+
+* **Continuous chirps** — Tick steps the profile at discrete tick
+  values; for chirp generation the FTW would need to advance every
+  sample, which requires a per-sample DDS path rather than
+  pre-loaded profiles. That's a different IP.
+* **Per-sample I/Q switching** — Tick's `gpio_out` updates on AXI-Lite
+  clock edges (100-250 MHz here), not on the JESD204 sample clock.
+  Sample-edge alignment is the chip's responsibility (FFH GPIO
+  latches at the next sample edge; AD936x fastlock recalls at the
+  next sample edge of the RX/TX core).
+* **More than 8-16 profiles** — both chips cap at 8 RX + 8 TX
+  profiles. For larger codebooks you have to multiplex software
+  rewrites of the profile bank into the timeline; pure GPIO-driven
+  hopping can address at most 16 unique states.
+
+The bigger architectural picture (where Tick fits in the broader
+ADI / libiio timing story) lives in {doc}`architecture-proposal`.

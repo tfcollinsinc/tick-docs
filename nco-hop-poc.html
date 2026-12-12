@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This proof-of-concept demonstrates how to use the Tick scheduler’s hard-timed GPIO_WRITE command to switch the AD9081’s NCO profile-select inputs at precise device-tick timestamps. On the validated bench, applying the selected NCO value still requires a later software-mediated DDSM FTW_LOAD_REQ; the current evidence therefore proves deterministic profile selection and four ordered RF dwells, not a jitter-free RF transition at the scheduled GPIO tick." name="description" />
+
+    <title>AD9081 NCO Hopping via Timed GPIO (PoC) &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "flowchart": {"useMaxWidth": false}, "sequence": {"useMaxWidth": false, "wrap": true}, "state": {"useMaxWidth": false}},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="PlutoSDR fastlock hopping via timed GPIO (PoC)" href="pluto-fastlock-hop.html" />
+    <link rel="prev" title="AD9081/ZCU102 scheduled profile selection and TX frequency hopping" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">AD9081 NCO Hopping via Timed GPIO (PoC)</a><ul>
+<li><a class="reference internal" href="#architecture">Architecture</a></li>
+<li><a class="reference internal" href="#why-hard-timed-gpio">Why hard-timed GPIO?</a></li>
+<li><a class="reference internal" href="#end-to-end-sequence">End-to-end sequence</a></li>
+<li><a class="reference internal" href="#hardware-wiring">Hardware wiring</a><ul>
+<li><a class="reference internal" href="#verifying-the-slice-carried-the-timed-bits">Verifying the slice carried the timed bits</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#configuring-the-ad9081-chip-for-gpio-driven-ffh">Configuring the AD9081 chip for GPIO-driven FFH</a><ul>
+<li><a class="reference internal" href="#the-timed-hop-strobe">The timed hop strobe</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#the-working-recipe-pin-selected-hops-via-ddsm-ftw-load-events">The working recipe: pin-selected hops via DDSM FTW load events</a></li>
+<li><a class="reference internal" href="#shared-implementation-tick-ffh">Shared implementation: <code class="docutils literal notranslate"><span class="pre">tick.ffh</span></code></a></li>
+<li><a class="reference internal" href="#one-command-end-to-end-run">One-command end-to-end run</a><ul>
+<li><a class="reference internal" href="#run-the-publication-notebook-on-hardware">Run the publication notebook on hardware</a></li>
+<li><a class="reference internal" href="#validated-mini2-result">Validated mini2 result</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#visualizing-the-hop-as-an-fft-waterfall">Visualizing the hop as an FFT waterfall</a><ul>
+<li><a class="reference internal" href="#observability-caveat">Observability caveat</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#state-during-a-hop-burst">State during a hop burst</a></li>
+<li><a class="reference internal" href="#verifying-the-hop-on-the-bench">Verifying the hop on the bench</a><ul>
+<li><a class="reference internal" href="#implementation-notes-from-the-on-bench-run">Implementation notes from the on-bench run</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#extending-the-poc">Extending the PoC</a></li>
+<li><a class="reference internal" href="#caveats">Caveats</a></li>
+<li><a class="reference internal" href="#findings-log">Findings log</a><ul>
+<li><a class="reference internal" href="#superseded-the-chip-latches-only-one-pin-driven-hop-per-arming">Superseded: “the chip latches only one pin-driven hop per arming”</a></li>
+<li><a class="reference internal" href="#the-timebase-parameter-lied-250-mhz-claimed-100-mhz-real">The timebase parameter lied: 250 MHz claimed, 100 MHz real</a></li>
+<li><a class="reference internal" href="#the-completion-window-backpressures-execution">The completion window backpressures execution</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="ad9081-nco-hopping-via-timed-gpio-poc">
+<h1>AD9081 NCO Hopping via Timed GPIO (PoC)<a class="headerlink" href="#ad9081-nco-hopping-via-timed-gpio-poc" title="Link to this heading"></a></h1>
+<p>This proof-of-concept demonstrates how to use the Tick scheduler’s
+hard-timed <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> command to switch the AD9081’s NCO profile-select
+inputs at precise device-tick timestamps. On the validated bench, applying
+the selected NCO value still requires a later software-mediated DDSM
+<code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code>; the current evidence therefore proves deterministic profile
+selection and four ordered RF dwells, not a jitter-free RF transition at the
+scheduled GPIO tick.</p>
+<p>The PoC is <strong>deliberately split</strong> between hard-timed and software-timed
+control surfaces:</p>
+<ul class="simple">
+<li><p>The AD9081 NCO <strong>profile registers</strong> (frequency, phase, amplitude) are
+pre-programmed via the existing AD9081 IIO driver — software-mediated,
+no timing guarantee. This is regular libiio attribute writes.</p></li>
+<li><p>The AD9081 NCO <strong>profile-select bits</strong> are driven from the FPGA fabric
+(<code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler/gpio_out</span></code>) — hard-timed, single-cycle
+precision. A burst of <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> commands queued in the Tick scheduler
+flips those bits at scheduled timestamps.</p></li>
+</ul>
+<p>The example script lives at
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/examples/ad9081_nco_hop_poc.py" target="_blank"><code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_poc.py</span></code></a>.</p>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Link to this heading"></a></h2>
+<svg xmlns="http://www.w3.org/2000/svg" class="adi-figure no-background"
+     viewBox="0 0 1100 500" width="100%"
+     style="max-width: 1080px; height: auto;">
+  <style>
+    svg.adi-figure {
+      --adi-fill-info:   #d4e1ec;
+      --adi-fill-drv:    #cbd9e8;
+      --adi-fill-mcu:    #f4dca0;
+      --adi-fill-hw:     #f7c8a4;
+      --adi-fill-app:    #e0d0e8;
+      --adi-fill-blank:  #ffffff;
+      --adi-box-stroke:  #c9bfa9;
+      --adi-panel-bg:    #f7f1e6;
+      --adi-panel-stroke:#e3dcc9;
+      --adi-datax-bg:    #e4ecf6;
+      --adi-datax-stroke:#b6c4dc;
+      --adi-text-strong: #2b2a26;
+      --adi-text-muted:  #6b6660;
+      --adi-arrow:       #b3aa97;
+      --adi-accent:      #6b8aaa;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg.adi-figure {
+        --adi-fill-info: #2a3a52; --adi-fill-drv: #243246;
+        --adi-fill-mcu: #4d402a;  --adi-fill-hw: #4d3525;
+        --adi-fill-app: #3d2e48;  --adi-fill-blank: #14181e;
+        --adi-box-stroke: #4a5260;
+        --adi-panel-bg: #1a2028;  --adi-panel-stroke: #3a424b;
+        --adi-datax-bg: #1f2a3d;  --adi-datax-stroke: #3a4960;
+        --adi-text-strong: #e5e5e5; --adi-text-muted: #aaaaaa;
+        --adi-arrow: #6a7484;      --adi-accent: #7da3c4;
+      }
+    }
+    body.dark svg.adi-figure {
+      --adi-fill-info: #2a3a52; --adi-fill-drv: #243246;
+      --adi-fill-mcu: #4d402a;  --adi-fill-hw: #4d3525;
+      --adi-fill-app: #3d2e48;  --adi-fill-blank: #14181e;
+      --adi-box-stroke: #4a5260;
+      --adi-panel-bg: #1a2028;  --adi-panel-stroke: #3a424b;
+      --adi-datax-bg: #1f2a3d;  --adi-datax-stroke: #3a4960;
+      --adi-text-strong: #e5e5e5; --adi-text-muted: #aaaaaa;
+      --adi-arrow: #6a7484;      --adi-accent: #7da3c4;
+    }
+    svg.adi-figure .adi-panel { fill: var(--adi-panel-bg); stroke: var(--adi-panel-stroke); stroke-width: 1.25; }
+    svg.adi-figure .adi-datax-band { fill: var(--adi-datax-bg); stroke: var(--adi-datax-stroke); stroke-width: 1.25; }
+    svg.adi-figure .adi-title { font: 600 18px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .adi-subtitle { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .adi-section-label { font: 600 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); letter-spacing: 0.04em; }
+    svg.adi-figure .box { stroke: var(--adi-box-stroke); stroke-width: 1.25; }
+    svg.adi-figure .box-text { font: 600 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-strong); }
+    svg.adi-figure .box-desc { font: 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .arrow { stroke: var(--adi-arrow); stroke-width: 1.5; fill: none; }
+    svg.adi-figure .arrowhead-fill { fill: var(--adi-arrow); }
+    svg.adi-figure .arrow-label { font: italic 10px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--adi-text-muted); }
+    svg.adi-figure .accent-text { fill: var(--adi-accent); }
+  </style>
+
+  <defs>
+    <marker id="nh-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrowhead-fill"/>
+    </marker>
+  </defs>
+
+  <rect x="10" y="10" width="1080" height="480" rx="14" class="adi-panel"/>
+
+  <text x="550" y="38" class="adi-title" text-anchor="middle">AD9081 NCO hopping architecture</text>
+  <text x="550" y="58" class="adi-subtitle" text-anchor="middle">From host descriptor write down to a hard-timed FTW switch in the AD9081 NCO bank</text>
+
+  <!-- ============== Column 1: Host ============== -->
+  <text x="155" y="92" class="adi-section-label" text-anchor="middle">HOST</text>
+  <rect x="30"  y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="155" y="130" class="box-text" text-anchor="middle">configure_ad9081_ffh_gpio.py</text>
+  <text x="155" y="148" class="box-desc" text-anchor="middle">pre-programs 8 FTWs per channel</text>
+  <text x="155" y="164" class="box-desc" text-anchor="middle">selects GPIO-driven FFH mode</text>
+
+  <rect x="30"  y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-info)"/>
+  <text x="155" y="245" class="box-text" text-anchor="middle">ad9081_nco_hop_poc.py</text>
+  <text x="155" y="263" class="box-desc" text-anchor="middle">submits N timed GPIO_WRITE</text>
+  <text x="155" y="279" class="box-desc" text-anchor="middle">descriptors via pylibiio</text>
+
+  <!-- ============== Column 2: ZCU102 Linux ============== -->
+  <text x="415" y="92" class="adi-section-label" text-anchor="middle">ZCU102 LINUX</text>
+  <rect x="290" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="415" y="130" class="box-text" text-anchor="middle">AD9081 IIO driver</text>
+  <text x="415" y="148" class="box-desc" text-anchor="middle">SPI register writes via</text>
+  <text x="415" y="164" class="box-desc" text-anchor="middle">debugfs direct_reg_access</text>
+
+  <rect x="290" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="415" y="245" class="box-text" text-anchor="middle">Tick IIO driver</text>
+  <text x="415" y="263" class="box-desc" text-anchor="middle">command_descriptor sysfs</text>
+  <text x="415" y="279" class="box-desc" text-anchor="middle">+ completion read-back</text>
+
+  <!-- ============== Column 3: PL Fabric ============== -->
+  <text x="675" y="92" class="adi-section-label" text-anchor="middle">PL FABRIC</text>
+  <rect x="550" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-blank)"/>
+  <text x="675" y="130" class="box-text" text-anchor="middle">AXI-Lite SPI fabric</text>
+  <text x="675" y="148" class="box-desc" text-anchor="middle">carries pre-prog writes</text>
+  <text x="675" y="164" class="box-desc" text-anchor="middle">to the chip — not timed</text>
+
+  <rect x="550" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-mcu)"/>
+  <text x="675" y="245" class="box-text" text-anchor="middle">axi_timed_command_scheduler</text>
+  <text x="675" y="263" class="box-desc" text-anchor="middle">gpio_out[31:0] · 64-bit time</text>
+  <text x="675" y="279" class="box-desc" text-anchor="middle">in-order timestamp dispatch</text>
+
+  <rect x="550" y="320" width="250" height="68" rx="8" class="box" fill="var(--adi-fill-drv)"/>
+  <text x="675" y="343" class="box-text" text-anchor="middle">xlslice [3:0]</text>
+  <text x="675" y="361" class="box-desc" text-anchor="middle">NCO_SELECT_MASK · FMC route</text>
+  <text x="675" y="377" class="box-desc" text-anchor="middle">to AD9081 chip GPIO 0..3</text>
+
+  <!-- ============== Column 4: AD9081 chip ============== -->
+  <text x="935" y="92" class="adi-section-label" text-anchor="middle">AD9081 (chip)</text>
+  <rect x="810" y="105" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-app)"/>
+  <text x="935" y="130" class="box-text" text-anchor="middle">NCO profile bank</text>
+  <text x="935" y="148" class="box-desc" text-anchor="middle">8 pre-loaded FTW registers</text>
+  <text x="935" y="164" class="box-desc" text-anchor="middle">coarse + fine NCOs</text>
+
+  <rect x="810" y="220" width="250" height="78" rx="8" class="box" fill="var(--adi-fill-app)"/>
+  <text x="935" y="245" class="box-text" text-anchor="middle">FFH GPIO select</text>
+  <text x="935" y="263" class="box-desc" text-anchor="middle">profile index = chip GPIO</text>
+  <text x="935" y="279" class="box-desc" text-anchor="middle">bits at the sample edge</text>
+
+  <rect x="810" y="320" width="250" height="68" rx="8" class="box" fill="var(--adi-fill-hw)"/>
+  <text x="935" y="343" class="box-text" text-anchor="middle">DAC output</text>
+  <text x="935" y="361" class="box-desc" text-anchor="middle">instantaneous tone follows</text>
+  <text x="935" y="377" class="box-desc" text-anchor="middle">whichever NCO is active</text>
+
+  <!-- ============== Inter-column arrows ============== -->
+  <!-- Pre-programming path (top row): Host → Linux → AXI-Lite SPI → chip profile bank -->
+  <line x1="280" y1="144" x2="290" y2="144" class="arrow" marker-end="url(#nh-arrow)"/>
+  <line x1="540" y1="144" x2="550" y2="144" class="arrow" marker-end="url(#nh-arrow)"/>
+  <line x1="800" y1="144" x2="810" y2="144" class="arrow" marker-end="url(#nh-arrow)"/>
+
+  <!-- Timed-hop path (middle row): Host → Linux → Tick IP → xlslice → chip FFH select -->
+  <line x1="280" y1="259" x2="290" y2="259" class="arrow" marker-end="url(#nh-arrow)"/>
+  <line x1="540" y1="259" x2="550" y2="259" class="arrow" marker-end="url(#nh-arrow)"/>
+
+  <!-- Tick IP → xlslice (within PL Fabric column) -->
+  <line x1="675" y1="298" x2="675" y2="320" class="arrow" marker-end="url(#nh-arrow)"/>
+
+  <!-- xlslice → chip FFH select: short diagonal across the column gap -->
+  <line x1="800" y1="354" x2="810" y2="298" class="arrow" marker-end="url(#nh-arrow)"/>
+
+  <!-- AD9081 profile bank → DAC (via FFH select); FFH select feeds DAC output -->
+  <line x1="935" y1="298" x2="935" y2="320" class="arrow" marker-end="url(#nh-arrow)"/>
+  <line x1="935" y1="183" x2="935" y2="220" class="arrow" marker-end="url(#nh-arrow)" stroke-dasharray="3,3"/>
+
+  <!-- Footer note -->
+  <text x="550" y="450" class="arrow-label" text-anchor="middle" font-style="normal">
+    Top row is one-time setup (no timing guarantees). Middle/bottom rows are the per-hop fast path — bounded by the FPGA clock period, not Linux scheduling jitter.
+  </text>
+</svg>
+</section>
+<section id="why-hard-timed-gpio">
+<h2>Why hard-timed GPIO?<a class="headerlink" href="#why-hard-timed-gpio" title="Link to this heading"></a></h2>
+<p>A software-mediated profile-selection change is subject to scheduler jitter,
+the libiio client/server round-trip, and AXI-Lite write latency. Tick removes
+that variability from the GPIO selection edge. The validated AD9081 path does
+not yet remove software from the subsequent NCO transfer: <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> is
+issued later over IIO, as documented in the working recipe below.</p>
+<p>The Tick GPIO path moves the timing decision into the FPGA:</p>
+<ol class="arabic simple">
+<li><p><strong>At submit time</strong> (any moment before the hop) — software queues a
+<code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> descriptor with <code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span> <span class="pre">=</span> <span class="pre">T_hop</span></code>.</p></li>
+<li><p><strong>At T_hop</strong> — RTL atomically drives the addressed GPIO bits to the
+queued value on the rising edge of <code class="docutils literal notranslate"><span class="pre">s_axi_aclk</span></code>. No software involved.</p></li>
+<li><p><strong>After T_hop</strong> — the scheduler publishes a completion record (if
+<code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code> is set) so the host can confirm the exact tick the
+hop landed on.</p></li>
+</ol>
+<p>The same mechanism works for any GPIO-driven AD9081 input (profile select,
+amplitude select, attenuator strobe, FDDC/CDDC bypass, etc.) and for the
+other Tick command families (<code class="docutils literal notranslate"><span class="pre">MARKER_PULSE</span></code>, <code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code>, <code class="docutils literal notranslate"><span class="pre">TDD_SYNC</span></code>).</p>
+</section>
+<section id="end-to-end-sequence">
+<h2>End-to-end sequence<a class="headerlink" href="#end-to-end-sequence" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        sequenceDiagram
+    autonumber
+    actor App as application
+    participant Adi as AD9081 driver
+    participant Tk as Tick driver
+    participant TIP as Tick IP (gpio_out)
+    participant Ad as AD9081 core
+
+    App-&gt;&gt;Adi: write nco_profile_0_frequency = f0
+    App-&gt;&gt;Adi: write nco_profile_1_frequency = f1
+    App-&gt;&gt;Adi: write nco_profile_2_frequency = f2
+    App-&gt;&gt;Adi: write nco_profile_3_frequency = f3
+    App-&gt;&gt;Adi: set NCO-select source = GPIO (board attr)
+    Note over Adi,Ad: profiles loaded, NCO ready to switch on gpio_out[3:0]
+
+    App-&gt;&gt;Tk: read current_time_ticks (t0)
+    loop for each hop in plan
+        App-&gt;&gt;Tk: command_descriptor: GPIO_WRITE &#64; t0 + Δ_i,&lt;br/&gt;mask=0xf, value=profile_i
+    end
+    Note over Tk,TIP: 4 descriptors queued in FIFO
+
+    loop at each scheduled tick
+        TIP-&gt;&gt;TIP: q_timestamp[0] == current_time_ticks ?
+        TIP-&gt;&gt;Ad: gpio_out[3:0] &lt;= profile_i
+        Ad-&gt;&gt;Ad: observe selected profile i on GPIO
+        TIP-&gt;&gt;Tk: completion_words[*] = {seq, EXECUTED, t_exec}
+    end
+
+    loop before each stitched RX dwell
+        App-&gt;&gt;Adi: pulse DDSM FTW_LOAD_REQ (software-mediated)
+        Adi-&gt;&gt;Ad: transfer selected profile into NCO
+    end
+
+    loop for each completion
+        App-&gt;&gt;Tk: read completion_status / completion_executed_timestamp_ticks
+        App-&gt;&gt;Tk: write completion_ack = 1
+    end
+    </pre></section>
+<section id="hardware-wiring">
+<h2>Hardware wiring<a class="headerlink" href="#hardware-wiring" title="Link to this heading"></a></h2>
+<p>The AD9081/ZCU102 reference design does <strong>not</strong> route the AD9081 profile-
+select GPIO inputs externally. The integration TCL carves the FFH hop bus
+out of the scheduler’s <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> with two <code class="docutils literal notranslate"><span class="pre">xlslice</span></code>s — a 5-bit
+<code class="docutils literal notranslate"><span class="pre">tick_nco_select</span></code> (the hop index word) and a 1-bit <code class="docutils literal notranslate"><span class="pre">tick_hop_strobe</span></code> —
+and <code class="docutils literal notranslate"><span class="pre">scripts/prepare_adi_hdl.py</span></code> patches <code class="docutils literal notranslate"><span class="pre">system_top.v</span></code> to drive
+both the PS EMIO readback and the FMC-facing IOBUF pins from them. The
+AD9081-FMCA-EBZ routes FMC <code class="docutils literal notranslate"><span class="pre">gpio[n]</span></code> straight to chip GPIO<em>n</em> (identity
+mapping, confirmed by ADI’s ZCU102 FFH devicetree
+<code class="docutils literal notranslate"><span class="pre">zynqmp-zcu102-rev10-ad9081-m8-l4-ffh.dts</span></code> and the HDL XDCs), and
+UG-1578 Table 118 fixes the chip-side hop word to GPIO0..4 with the
+strobe on GPIO5. The bit map (authoritative copy in <code class="docutils literal notranslate"><span class="pre">src/tick/ffh.py</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> bit</p></th>
+<th class="head"><p>signal</p></th>
+<th class="head"><p>chip GPIO</p></th>
+<th class="head"><p>FMC <code class="docutils literal notranslate"><span class="pre">gpio[k]</span></code></p></th>
+<th class="head"><p>FMC pin</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>hop index bit 0 (ffh2)</p></td>
+<td><p>GPIO0</p></td>
+<td><p>0</p></td>
+<td><p>FMC0_LA15_P</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>hop index bit 1 (ffh3)</p></td>
+<td><p>GPIO1</p></td>
+<td><p>1</p></td>
+<td><p>FMC0_LA15_N</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>hop index bit 2 (ffh4)</p></td>
+<td><p>GPIO2</p></td>
+<td><p>2</p></td>
+<td><p>FMC0_LA19_P</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>hop index bit 3 (ffh5)</p></td>
+<td><p>GPIO3</p></td>
+<td><p>3</p></td>
+<td><p>FMC0_LA19_N</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>hop index bit 4 (ffh6)</p></td>
+<td><p>GPIO4</p></td>
+<td><p>4</p></td>
+<td><p>FMC0_LA13_P</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p>hop strobe</p></td>
+<td><p>GPIO5</p></td>
+<td><p>5</p></td>
+<td><p>FMC0_LA13_N</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>FMC <code class="docutils literal notranslate"><span class="pre">gpio[10:6]</span></code> (chip GPIO6..GPIO10, which carry RX crossbar features
+rather than TX FFH under the chip’s GPIO mux) stay on PS control. The
+chip’s ffh0/ffh1 lines live on the SYNC1_OUTB± pins, which the FMC bus
+cannot reach — the pin-driven hop word is the 5-bit ffh2..ffh6 field.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># In hdl/projects/.../tick_ad9081_zcu102.tcl:
+create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 tick_nco_select_slice
+set_property -dict [list \
+    CONFIG.DIN_WIDTH {32} CONFIG.DIN_FROM {4} CONFIG.DIN_TO {0} \
+    CONFIG.DOUT_WIDTH {5}] [get_bd_cells tick_nco_select_slice]
+create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 tick_hop_strobe_slice
+set_property -dict [list \
+    CONFIG.DIN_WIDTH {32} CONFIG.DIN_FROM {5} CONFIG.DIN_TO {5} \
+    CONFIG.DOUT_WIDTH {1}] [get_bd_cells tick_hop_strobe_slice]
+</pre></div>
+</div>
+<div class="highlight-verilog notranslate"><div class="highlight"><pre><span></span><span class="c1">// system_top.v patch applied by prepare_adi_hdl.py:</span>
+<span class="kt">wire</span><span class="w"> </span><span class="p">[</span><span class="mh">4</span><span class="o">:</span><span class="mh">0</span><span class="p">]</span><span class="w"> </span><span class="n">tick_nco_select_w</span><span class="p">;</span>
+<span class="kt">wire</span><span class="w"> </span><span class="n">tick_hop_strobe_w</span><span class="p">;</span>
+<span class="k">assign</span><span class="w"> </span><span class="n">gpio_i</span><span class="p">[</span><span class="mh">94</span><span class="o">:</span><span class="mh">70</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gpio_o</span><span class="p">[</span><span class="mh">94</span><span class="o">:</span><span class="mh">70</span><span class="p">];</span><span class="w">          </span><span class="c1">// split original loopback</span>
+<span class="k">assign</span><span class="w"> </span><span class="n">gpio_i</span><span class="p">[</span><span class="mh">69</span><span class="o">:</span><span class="mh">64</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">tick_hop_strobe_w</span><span class="p">,</span><span class="w"> </span><span class="n">tick_nco_select_w</span><span class="p">};</span>
+
+<span class="n">system_wrapper</span><span class="w"> </span><span class="n">i_system_wrapper</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">.</span><span class="n">tick_nco_select</span><span class="w"> </span><span class="p">(</span><span class="n">tick_nco_select_w</span><span class="p">),</span>
+<span class="w">    </span><span class="p">.</span><span class="n">tick_hop_strobe</span><span class="w"> </span><span class="p">(</span><span class="n">tick_hop_strobe_w</span><span class="p">),</span>
+<span class="w">    </span><span class="p">.</span><span class="n">gpio_i</span><span class="w"> </span><span class="p">(</span><span class="n">gpio_i</span><span class="p">),</span>
+<span class="w">    </span><span class="p">...</span>
+</pre></div>
+</div>
+<p>This routes the timed GPIO bits onto two observable destinations:</p>
+<ol class="arabic simple">
+<li><p><strong>EMIO loopback for software readback</strong> (<code class="docutils literal notranslate"><span class="pre">gpio_i[69:64]</span> <span class="pre">:=</span> <span class="pre">{strobe,</span> <span class="pre">index[4:0]}</span></code>): Linux can read the live hop bus via the
+<code class="docutils literal notranslate"><span class="pre">zynqmp_gpio</span></code> chip without any external wiring.</p></li>
+<li><p><strong>Physical FMC pins for AD9081 chip GPIO</strong>: the 12-bit IOBUF that
+bridges <code class="docutils literal notranslate"><span class="pre">gpio_o[43:32]</span></code> to the FMC daughter-card pins is re-driven so
+<code class="docutils literal notranslate"><span class="pre">dio[5:0]</span></code> come from the Tick slices with tristate forced low
+(<code class="docutils literal notranslate"><span class="pre">.dio_i({gpio_o[43:38],</span> <span class="pre">tick_hop_strobe_w,</span> <span class="pre">tick_nco_select_w})</span></code>),
+so the bits actually reach chip GPIO0..5.</p></li>
+</ol>
+<p>The Linux gpio number for each EMIO bit depends on the <code class="docutils literal notranslate"><span class="pre">zynqmp_gpio</span></code>
+chip’s base on the running kernel — <code class="docutils literal notranslate"><span class="pre">cat</span> <span class="pre">/sys/class/gpio/gpiochip*/base</span></code>
+to find it. On the Kuiper <code class="docutils literal notranslate"><span class="pre">2023_R2_P1</span></code> image validated against <code class="docutils literal notranslate"><span class="pre">mini2</span></code>,
+the chip is at base=334 with MIO occupying offsets 0..77 and EMIO
+occupying 78..173, so:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>chip_base + MIO_count + EMIO_N
+EMIO[64..69]  -&gt;  334 + 78 + 64..69  =  gpio476..gpio481  (direct slice readback:
+                                                          index[4:0] then strobe)
+EMIO[32..37]  -&gt;  334 + 78 + 32..37  =  gpio444..gpio449  (IOBUF input-side readback
+                                                          of the driven FMC pins)
+</pre></div>
+</div>
+<p>Reading the IOBUF input-side lines is a <em>physical-pin</em> check: the
+IOBUF’s <code class="docutils literal notranslate"><span class="pre">O</span></code> side echoes whatever voltage is on the FMC pad, so a match
+against the last scheduled profile proves the pin is actually being
+driven (not just floating in tristate).</p>
+<section id="verifying-the-slice-carried-the-timed-bits">
+<h3>Verifying the slice carried the timed bits<a class="headerlink" href="#verifying-the-slice-carried-the-timed-bits" title="Link to this heading"></a></h3>
+<p>After running the PoC, read back the EMIO GPIO from the target to
+confirm the last scheduled profile actually landed on a real signal:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ssh<span class="w"> </span>root@&lt;target&gt;<span class="w"> </span><span class="s1">'</span>
+<span class="s1">  for g in 476 477 478 479; do</span>
+<span class="s1">    [ -d /sys/class/gpio/gpio$g ] || echo $g &gt; /sys/class/gpio/export</span>
+<span class="s1">    printf "gpio%d=%s\n" $g $(cat /sys/class/gpio/gpio$g/value)</span>
+<span class="s1">  done'</span>
+</pre></div>
+</div>
+<p>Or, equivalently, run the PoC with the GPIO readback enabled (set
+<code class="docutils literal notranslate"><span class="pre">TICK_TARGET_PASSWORD</span></code> if the target needs password SSH):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_NCO_GPIOS</span><span class="o">=</span><span class="m">142</span>,143,144,145<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_AD9081_SSH</span><span class="o">=</span>root@&lt;target&gt;<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_TARGET_PASSWORD</span><span class="o">=</span>&lt;password&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/ad9081_nco_hop_poc.py
+</pre></div>
+</div>
+<p>(<code class="docutils literal notranslate"><span class="pre">TICK_NCO_SSH</span></code> is accepted as a deprecated alias for <code class="docutils literal notranslate"><span class="pre">TICK_AD9081_SSH</span></code>.)</p>
+<p>The script’s tail prints something like:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>verifying hop landed on PS GPIO via root@&lt;target&gt;: lines=142,143,144,145
+  PS gpio readback: bits=[1, 1, 0, 0] (value=0x3)
+  last scheduled profile: 0x3
+  match: True
+</pre></div>
+</div>
+<p>A <code class="docutils literal notranslate"><span class="pre">True</span></code> on <code class="docutils literal notranslate"><span class="pre">match</span></code> means the timed GPIO write at the requested device
+tick actually flipped bits on a Linux-visible signal — proof that the
+Tick→xlslice→<code class="docutils literal notranslate"><span class="pre">gpio_i</span></code> path is alive end-to-end.</p>
+<p>To also confirm the <strong>physical FMC pins</strong> are being driven (not just
+the EMIO loopback), read the IOBUF input-side after the same hop run:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ssh<span class="w"> </span>root@&lt;target&gt;<span class="w"> </span><span class="s1">'</span>
+<span class="s1">  for g in 444 445 446 447 448 449; do</span>
+<span class="s1">    [ -d /sys/class/gpio/gpio$g ] || echo $g &gt; /sys/class/gpio/export</span>
+<span class="s1">    printf "gpio%d=%s\n" $g $(cat /sys/class/gpio/gpio$g/value)</span>
+<span class="s1">  done'</span>
+<span class="c1"># gpio444=1  (FMC0_LA15_P, AD9081 GPIO0 = index bit 0)</span>
+<span class="c1"># gpio445=1  (FMC0_LA15_N, AD9081 GPIO1 = index bit 1)</span>
+<span class="c1"># gpio446=0  (FMC0_LA19_P, AD9081 GPIO2 = index bit 2)</span>
+<span class="c1"># gpio447=0  (FMC0_LA19_N, AD9081 GPIO3 = index bit 3)</span>
+<span class="c1"># gpio448=0  (FMC0_LA13_P, AD9081 GPIO4 = index bit 4)</span>
+<span class="c1"># gpio449=0  (FMC0_LA13_N, AD9081 GPIO5 = hop strobe, idles low between hops)</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="configuring-the-ad9081-chip-for-gpio-driven-ffh">
+<h2>Configuring the AD9081 chip for GPIO-driven FFH<a class="headerlink" href="#configuring-the-ad9081-chip-for-gpio-driven-ffh" title="Link to this heading"></a></h2>
+<p>The bits now reach the AD9081 chip’s GPIO inputs. The
+<code class="docutils literal notranslate"><span class="pre">examples/configure_ad9081_ffh_gpio.py</span></code> script puts the chip into
+GPIO-driven Fast Frequency Hopping (FFH) mode using the same register
+sequence as the ADI driver’s
+<code class="docutils literal notranslate"><span class="pre">adi_ad9081_dac_duc_main_nco_hopf_gpio_as_hop_en_set(1)</span></code> call. It
+writes to the AD9081 chip’s SPI bus via the <code class="docutils literal notranslate"><span class="pre">axi-ad9081-rx-hpc</span></code>
+debugfs <code class="docutils literal notranslate"><span class="pre">direct_reg_access</span></code> interface (that path routes SPI register
+accesses to the chip, while the <code class="docutils literal notranslate"><span class="pre">axi-ad9081-tx-hpc</span></code> debugfs interface
+accesses PL-side AXI registers).</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_AD9081_SSH</span><span class="o">=</span>root@&lt;target&gt;<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_TARGET_PASSWORD</span><span class="o">=</span>&lt;password&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/configure_ad9081_ffh_gpio.py
+</pre></div>
+</div>
+<p>The script:</p>
+<ul class="simple">
+<li><p>Pages all 4 DAC main-NCO instances (<code class="docutils literal notranslate"><span class="pre">REG_PAGEINDX_DAC</span> <span class="pre">=</span> <span class="pre">0x0F</span></code>).</p></li>
+<li><p>Writes four FFH profile FTW values
+(<code class="docutils literal notranslate"><span class="pre">REG_DDSM_HOPF_FTW1_BASE</span> <span class="pre">=</span> <span class="pre">0x806</span></code>, 32 bits each at +0/+4/+8/+12
+bytes). The four values default to <code class="docutils literal notranslate"><span class="pre">0x10000000</span></code>, <code class="docutils literal notranslate"><span class="pre">0x20000000</span></code>,
+<code class="docutils literal notranslate"><span class="pre">0x30000000</span></code>, <code class="docutils literal notranslate"><span class="pre">0x40000000</span></code> so a paged register readback shows a
+clearly distinct value per profile.</p></li>
+<li><p>Sets <code class="docutils literal notranslate"><span class="pre">REG_DDSM_HOPF_CTRL0</span> <span class="pre">=</span> <span class="pre">0x40</span></code> → <code class="docutils literal notranslate"><span class="pre">HOPF_MODE</span> <span class="pre">=</span> <span class="pre">1</span></code> (phase-continuous
+hopping).</p></li>
+<li><p>Configures <code class="docutils literal notranslate"><span class="pre">REG_GPIO_CFG{0..3}</span></code> with the ADI reference mux values:
+chip GPIO0..4 = the 5-bit hop word (ffh2..ffh6), GPIO5 = strobe
+(ffh0/ffh1 land on the FMC-unreachable SYNC1_OUTB± pins).</p></li>
+<li><p>Sets <code class="docutils literal notranslate"><span class="pre">REG_DDSM_HOPF_CTRL1</span> <span class="pre">=</span> <span class="pre">0x01</span></code> → <code class="docutils literal notranslate"><span class="pre">GPIO_HOP_EN</span> <span class="pre">=</span> <span class="pre">1</span></code> so the chip
+samples its GPIO pins for the FFH index.</p></li>
+</ul>
+<p>After this, every Tick <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> that lands on the FMC pins is
+interpreted by the AD9081 chip as a new FFH index. With the PoC
+running:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>HOPF profile readback (DAC0 page) after configure:
+  0x806..0x809 = 00 00 00 10   /* profile 1 FTW = 0x10000000 */
+  0x80a..0x80d = 00 00 00 20   /* profile 2 FTW = 0x20000000 */
+  0x80e..0x811 = 00 00 00 30   /* profile 3 FTW = 0x30000000 */
+  0x812..0x815 = 00 00 00 40   /* profile 4 FTW = 0x40000000 */
+
+Tick hop sequence (real hardware):
+  hop 0xa000 profile=0 status=EXECUTED skew=+0 ticks
+  hop 0xa001 profile=1 status=EXECUTED skew=+0 ticks
+  hop 0xa002 profile=2 status=EXECUTED skew=+0 ticks
+  hop 0xa003 profile=3 status=EXECUTED skew=+0 ticks
+  PL readback (gpio476..479): 0x3 -- match
+</pre></div>
+</div>
+<p>To revert the chip to non-GPIO profile select, run
+<code class="docutils literal notranslate"><span class="pre">configure_ad9081_ffh_gpio.py</span> <span class="pre">--disable</span></code>.</p>
+<section id="the-timed-hop-strobe">
+<h3>The timed hop strobe<a class="headerlink" href="#the-timed-hop-strobe" title="Link to this heading"></a></h3>
+<p>With chip GPIO5 muxed as <code class="docutils literal notranslate"><span class="pre">DAC_NCO_FFH_STROBE</span></code> and the pin bus under Tick
+control, a hop is <strong>three timed <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> commands</strong> built by
+<code class="docutils literal notranslate"><span class="pre">tick.ffh.build_hop_descriptors</span></code>:</p>
+<ol class="arabic simple">
+<li><p>at <code class="docutils literal notranslate"><span class="pre">T_hop</span> <span class="pre">−</span> <span class="pre">setup</span></code> (default 250 ticks ≈ 1 µs): <code class="docutils literal notranslate"><span class="pre">mask=0x1F</span></code>,
+<code class="docutils literal notranslate"><span class="pre">value=&lt;hop</span> <span class="pre">index&gt;</span></code> — the index word settles on chip GPIO0..4;</p></li>
+<li><p>at <code class="docutils literal notranslate"><span class="pre">T_hop</span></code>: <code class="docutils literal notranslate"><span class="pre">mask=0x20</span></code>, <code class="docutils literal notranslate"><span class="pre">value=0x20</span></code> — the strobe <strong>rises</strong> on chip
+GPIO5 after the index has settled. UG-1578 describes this edge as the
+latch/load trigger, but the validated silicon does not transfer the NCO
+value on this edge; the later software <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> does;</p></li>
+<li><p>at <code class="docutils literal notranslate"><span class="pre">T_hop</span> <span class="pre">+</span> <span class="pre">pulse</span></code> (default 250 ticks): <code class="docutils literal notranslate"><span class="pre">mask=0x20</span></code>, <code class="docutils literal notranslate"><span class="pre">value=0</span></code> —
+return-to-zero so the next hop gets a fresh rising edge.</p></li>
+</ol>
+<p>The rising-edge descriptor carries the hop’s <code class="docutils literal notranslate"><span class="pre">sequence_id</span></code> (its completion is
+the timing truth for the GPIO selection command, not for the RF transition);
+the index and release writes report
+under <code class="docutils literal notranslate"><span class="pre">sequence_id</span> <span class="pre">+</span> <span class="pre">0x0100_0000</span></code> / <code class="docutils literal notranslate"><span class="pre">+</span> <span class="pre">0x0200_0000</span></code>. One 16-deep queue
+therefore holds up to 5 strobe-mode hops per burst (3 descriptors each).
+UG-1578 publishes no index→strobe setup/hold spec. The ~1 µs default is a
+conservative choice, not a measured minimum.</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_poc.py</span> <span class="pre">--no-strobe</span></code> falls back to single-write
+hops — the ADI reference FFH devicetree holds the strobe permanently
+high (transparent latch), in which case index changes alone hop; that
+mode also works against bitstreams predating the <code class="docutils literal notranslate"><span class="pre">tick_hop_strobe</span></code> pin.</p>
+</section>
+</section>
+<section id="the-working-recipe-pin-selected-hops-via-ddsm-ftw-load-events">
+<h2>The working recipe: pin-selected hops via DDSM FTW load events<a class="headerlink" href="#the-working-recipe-pin-selected-hops-via-ddsm-ftw-load-events" title="Link to this heading"></a></h2>
+<p>The 2026-07-17 debug session closed the loop. Working end-to-end recipe
+(all encoded in <code class="docutils literal notranslate"><span class="pre">tick.ffh</span></code> and exercised by the hardware suite):</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">configure_ffh</span></code> (GPIO mux + GPIO_HOP_EN; HOPF_MODE stays 0b00 =
+phase-continuous — note UG-1578 says 0b01 is phase-DIScontinuous,
+the original PoC comment had it backwards);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">align_rf_path</span></code> (RX NCO onto the TX carrier; hop bank in real Hz —
+the ADI driver’s <code class="docutils literal notranslate"><span class="pre">main_nco_ffh_index</span></code> is 0-based over chip slots
+1..31, so driver index <code class="docutils literal notranslate"><span class="pre">profile-1</span></code> programs chip slot <code class="docutils literal notranslate"><span class="pre">profile</span></code>);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">arm_pin_hop</span></code> (<code class="docutils literal notranslate"><span class="pre">0x044B=0</span></code> SYNCOUT-buffer off +
+<code class="docutils literal notranslate"><span class="pre">HOPF_GPIO_SEL_NONGLITCH_EN</span></code> per DAC page);</p></li>
+<li><p>Tick drives the timed pin words; each <strong>DDSM <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> pulse</strong>
+(<code class="docutils literal notranslate"><span class="pre">0x1CA</span></code>, via <code class="docutils literal notranslate"><span class="pre">pulse_ftw_load</span></code> over the network IIO context)
+transfers the currently-selected pin word into the NCO. Bench:
+six-for-six word walks land within 30 kHz of the programmed slots.</p></li>
+</ol>
+<p>Two caveats define the remaining ADI questions:</p>
+<ul class="simple">
+<li><p><strong>The GPIO5 strobe does not generate load events</strong> on this silicon —
+neither edges, held-high index changes, nor any HOPF mode; only
+SPI-side writes to the DDSM block (0x1CA / CTRL0) or SYSREF (not
+available: the HMC7044’s SYSREF outputs are gated post-sync,
+<code class="docutils literal notranslate"><span class="pre">SYSREF_COUNT</span></code> stays 0). So the hop <em>selection</em> is hard-timed by
+Tick’s pins, while the <em>transfer</em> is quantized by the load pulses.
+Ask ADI why the strobe (UG-1578: “≈100 ns strobe to transition”)
+doesn’t trigger transfers with GPIO_HOP_EN + no-glitch set.</p></li>
+<li><p>Per UG-1578, “page selection [is] performed by the SYNC+ and SYNC−
+pins” (ffh0/ffh1 — FMC-unreachable); with them static, hops apply to
+the DAC page they select.</p></li>
+</ul>
+</section>
+<section id="shared-implementation-tick-ffh">
+<h2>Shared implementation: <code class="docutils literal notranslate"><span class="pre">tick.ffh</span></code><a class="headerlink" href="#shared-implementation-tick-ffh" title="Link to this heading"></a></h2>
+<p>All FFH logic — the bit map, the chip register sequence, hop-plan
+construction, completion collection, EMIO readback, RX capture, and the
+FFT tone-sequence verification — lives in <code class="docutils literal notranslate"><span class="pre">src/tick/ffh.py</span></code>. The example
+scripts (<code class="docutils literal notranslate"><span class="pre">configure_ad9081_ffh_gpio.py</span></code>, <code class="docutils literal notranslate"><span class="pre">ad9081_nco_hop_poc.py</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ad9081_nco_hop_waterfall.py</span></code>, <code class="docutils literal notranslate"><span class="pre">ad9081_ffh_hop_demo.py</span></code>) and the
+hardware test suite (<code class="docutils literal notranslate"><span class="pre">hardware_tests/test_ad9081_ffh_iio.py</span></code>) are all
+thin layers over it, and <code class="docutils literal notranslate"><span class="pre">tests/test_ffh_helpers.py</span></code> unit-tests the pure
+parts without hardware.</p>
+</section>
+<section id="one-command-end-to-end-run">
+<h2>One-command end-to-end run<a class="headerlink" href="#one-command-end-to-end-run" title="Link to this heading"></a></h2>
+<section id="run-the-publication-notebook-on-hardware">
+<h3>Run the publication notebook on hardware<a class="headerlink" href="#run-the-publication-notebook-on-hardware" title="Link to this heading"></a></h3>
+<p>Pin-driven FFH is reliable only on the <strong>first</strong> GPIO-mode engagement after a
+<strong>cold boot</strong>. Do not run the normal hardware suite first: its
+<code class="docutils literal notranslate"><span class="pre">hardware_tests/test_ad9081_ffh_iio.py</span></code> module would consume that engagement.
+Use the dedicated labgrid-managed notebook-only path instead:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_FFH_NOTEBOOK_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_MINI2_BOOT_RESIDENT</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_BOOTBIN_PATH</span><span class="o">=</span>/path/to/BOOT.BIN<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_DTB_PATH</span><span class="o">=</span>/path/to/system.dtb<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_KERNEL_MODULE_PATH</span><span class="o">=</span>/path/to/axi_timed_command_scheduler.ko<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>scripts/run_mini2_hardware_tests.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--adi-evidence-dir<span class="w"> </span>/path/to/adi-hdl-evidence<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--evidence-dir<span class="w"> </span>/path/to/notebook-evidence
+</pre></div>
+</div>
+<p>The mini2 rig must have its AD9081 TX→RX SMA loopback fitted. The BOOT.BIN
+must contain the Tick bitstream, and <code class="docutils literal notranslate"><span class="pre">TICK_DTB_PATH</span></code> must be the matching DT
+with <code class="docutils literal notranslate"><span class="pre">adi,ffh-hopf-via-gpio-enable</span></code>; the runner cold-boots that pair, completes
+the normal deploy, IIO-visibility, RF, and DT preflights, then executes only
+the notebook. It intentionally skips both the full hardware pytest suite and
+<code class="docutils literal notranslate"><span class="pre">verify_tick_evidence.py</span> <span class="pre">hardware</span></code>, whose contract requires the full JUnit
+suite.</p>
+<p>The runner writes an executed notebook, result JSON, capture NPZ, and
+waterfall PNG below <code class="docutils literal notranslate"><span class="pre">&lt;evidence-dir&gt;/ffh-notebook/</span></code>, checks that every artifact
+is non-empty, and requires a <code class="docutils literal notranslate"><span class="pre">HARDWARE</span></code> result marked passed with four measured
+tones. A committed notebook whose visible provenance says <code class="docutils literal notranslate"><span class="pre">HARDWARE</span></code> is a
+recorded physical TX→RX run of four stitched dwells. It proves the selected
+profiles produced four ordered tones, not that RF changed at the exact Tick
+timestamp: software issues <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> about 200 ms after each hard-timed
+GPIO selection and before capture. A notebook labeled <code class="docutils literal notranslate"><span class="pre">SIMULATION</span></code> is only the
+deterministic fallback for rendering and pipeline validation; it is not RF or
+hardware evidence. Sphinx publishes the committed outputs and never executes
+the notebook during a docs build.</p>
+</section>
+<section id="validated-mini2-result">
+<h3>Validated mini2 result<a class="headerlink" href="#validated-mini2-result" title="Link to this heading"></a></h3>
+<p>The committed notebook output is a physical <code class="docutils literal notranslate"><span class="pre">HARDWARE</span></code> run from Tick commit
+<code class="docutils literal notranslate"><span class="pre">448ca1e</span></code> on <code class="docutils literal notranslate"><span class="pre">mini2</span></code>. All 12 timed GPIO descriptors completed, the final EMIO
+profile readback matched, and the four stitched RX dwells measured:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-right"><p>Profile</p></th>
+<th class="head text-right"><p>Expected magnitude</p></th>
+<th class="head text-right"><p>Measured baseband</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-right"><p>1</p></td>
+<td class="text-right"><p>42.998 MHz</p></td>
+<td class="text-right"><p>−42.969 MHz</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>2</p></td>
+<td class="text-right"><p>36.998 MHz</p></td>
+<td class="text-right"><p>−36.987 MHz</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>3</p></td>
+<td class="text-right"><p>45.998 MHz</p></td>
+<td class="text-right"><p>−46.021 MHz</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>4</p></td>
+<td class="text-right"><p>33.998 MHz</p></td>
+<td class="text-right"><p>−33.997 MHz</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The consistent negative sign is the observed conjugated RX orientation; tone
+order and magnitudes match within the 500 kHz gate.</p>
+<figure class="align-center" id="id1">
+<img alt="Hardware RX waterfall showing four ordered AD9081 TX frequency-hop dwells" src="_images/ad9081-ffh-waterfall-hardware.png" />
+<figcaption>
+<p><span class="caption-text">Hardware-captured AD9081 TX→RX waterfall from the committed executed notebook.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p><code class="docutils literal notranslate"><span class="pre">examples/run_ad9081_ffh_e2e.sh</span></code> chains the fully-deployed flow through
+the labgrid coordinator: ADI HDL evidence validation → board
+provisioning (bitstream + base image on place <code class="docutils literal notranslate"><span class="pre">mini2</span></code>) → kernel module
+deploy → the full 38-test hardware suite (including the FFH tests and
+the RF-capture tone-sequence check) → <code class="docutils literal notranslate"><span class="pre">examples/ad9081_ffh_hop_demo.py</span></code>
+(chip FFH config → timed hop plan → completions + EMIO + RF
+verification, waterfall PNG kept as evidence) → evidence verification,
+releasing the labgrid place on exit:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">ADI_HDL_EVIDENCE_DIR</span><span class="o">=</span>/path/to/adi-evidence<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_LG_BASE_IMAGE</span><span class="o">=</span>/srv/lab-images/zcu102-tick.img<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>examples/run_ad9081_ffh_e2e.sh<span class="w"> </span>&lt;zcu102-host&gt;<span class="w"> </span>root
+</pre></div>
+</div>
+<p>Rig prerequisites (TX→RX SMA loopback, EMIO lines, host-side
+numpy/pylibiio) are documented in the
+<a class="reference internal" href="mini2-hardware-runbook.html"><span class="std std-doc">mini2 hardware runbook</span></a>.</p>
+</section>
+</section>
+<section id="visualizing-the-hop-as-an-fft-waterfall">
+<h2>Visualizing the hop as an FFT waterfall<a class="headerlink" href="#visualizing-the-hop-as-an-fft-waterfall" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_waterfall.py</span></code> captures (or synthesizes) a
+contiguous baseband buffer spanning the hop window and renders a
+short-time-FFT waterfall PNG. Time runs top-to-bottom; baseband
+frequency runs left-to-right; magnitude is shown as color intensity.
+For a contiguous capture, scheduled selection offsets can be annotated as
+horizontal dashed lines. Those annotations identify requested GPIO times; they
+must not be interpreted as proof of the RF transition time on the current
+software-mediated <code class="docutils literal notranslate"><span class="pre">FTW_LOAD_REQ</span></code> bench path.</p>
+<pre  class="mermaid">
+        flowchart TB
+    Tick[&quot;Tick gpio_out[3:0]&quot;] --&gt; FMC[&quot;FMC GPIO to AD9081 chip GPIO&quot;]
+    FMC --&gt; FFH[&quot;AD9081 FFH index&quot;]
+    FFH --&gt; NCO[&quot;AD9081 NCO FTW&quot;]
+    NCO --&gt; DAC[&quot;DAC output&quot;]
+    DAC -. &quot;cable / internal loopback&quot; .-&gt; ADC[&quot;AD9081 ADC&quot;]
+    ADC --&gt; Buf[&quot;pylibiio RX buffer&quot;]
+    Buf --&gt; STFT[&quot;short-time FFT&quot;]
+    STFT --&gt; PNG[&quot;waterfall PNG (time vs frequency vs magnitude)&quot;]
+    </pre><p>Run modes:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Simulate mode: synthesizes a phase-continuous 4-tone hop signal at the</span>
+<span class="c1"># same offsets and tones the PoC uses. No hardware needed.</span>
+python3<span class="w"> </span>examples/ad9081_nco_hop_waterfall.py<span class="w"> </span>--simulate<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--freq-zoom-mhz<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-nco-waterfall-sim.png
+
+<span class="c1"># Hardware mode: captures from the AD9081 RX over libiio. Requires a TX-</span>
+<span class="c1"># to-RX loopback and that configure_ad9081_ffh_gpio.py has been run.</span>
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span><span class="nv">TICK_TARGET_PASSWORD</span><span class="o">=</span>&lt;password&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/ad9081_nco_hop_waterfall.py<span class="w"> </span>--hardware<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--freq-zoom-mhz<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-nco-waterfall.png
+</pre></div>
+</div>
+<p>A captured run looks like this (simulate mode, 8 ms window, FFT=4096,
+75 % overlap, zoom to +/-5 MHz). Time runs top-to-bottom; the four
+bright vertical streaks are the NCO’s instantaneous tone, each
+appearing at the scheduled hop tick (white dashed lines):</p>
+<a class="only-light reference internal image-reference" href="_images/nco-hop-waterfall-sim.png"><img alt="Simulated AD9081 NCO hop waterfall — four hops at 500 us spacing" class="align-center only-light" src="_images/nco-hop-waterfall-sim.png" style="width: 90%;" />
+</a>
+<a class="only-dark reference internal image-reference" href="_images/nco-hop-waterfall-sim-dark.png"><img alt="Simulated AD9081 NCO hop waterfall — four hops at 500 us spacing (dark)" class="align-center only-dark" src="_images/nco-hop-waterfall-sim-dark.png" style="width: 90%;" />
+</a>
+<p>Reading the picture top-to-bottom:</p>
+<ul class="simple">
+<li><p>0 - 3 ms: NCO is idle (no signal energy above the noise floor).</p></li>
+<li><p>3.0 ms: hop -&gt; profile 0, tone snaps to <strong>-3 MHz</strong>.</p></li>
+<li><p>3.5 ms: hop -&gt; profile 1, tone snaps to <strong>-1 MHz</strong>.</p></li>
+<li><p>4.0 ms: hop -&gt; profile 2, tone snaps to <strong>+1 MHz</strong>.</p></li>
+<li><p>4.5 ms: hop -&gt; profile 3, tone snaps to <strong>+3 MHz</strong> and stays there.</p></li>
+</ul>
+<p>This synthetic picture deliberately aligns transitions with annotations. It
+validates plotting and tone-order analysis only. Hardware scheduler completions
+verify when profile-select GPIO commands executed; stitched hardware dwells
+verify the four resulting frequencies after software FTW loads.</p>
+<p>The script also prints a STFT-row summary so the result is checkable
+without opening the image:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>STFT row summary (each row = one FFT window):
+  rows           = 957
+  row spacing    = 0.000008 s
+  freq bin width = 30000.0 Hz
+  scheduled hops:
+    t = 3.000 ms  -&gt;  profile 0 (target -3.000 MHz)
+    t = 3.500 ms  -&gt;  profile 1 (target -1.000 MHz)
+    t = 4.000 ms  -&gt;  profile 2 (target +1.000 MHz)
+    t = 4.500 ms  -&gt;  profile 3 (target +3.000 MHz)
+  measured row peaks (first / mid / last):
+    row    0  t =  0.000 ms  peak = -27.060 MHz   &lt;- silence, picks a noise bin
+    row  478  t =  3.983 ms  peak =  -0.990 MHz   &lt;- profile 1 active
+    row  956  t =  7.967 ms  peak =  +3.000 MHz   &lt;- profile 3 active, last hop landed
+</pre></div>
+</div>
+<p>Tune <code class="docutils literal notranslate"><span class="pre">--fft</span></code>, <code class="docutils literal notranslate"><span class="pre">--overlap</span></code>, and <code class="docutils literal notranslate"><span class="pre">--duration-ms</span></code> to balance time vs
+frequency resolution; the default 4096-point FFT with 75 % overlap at
+122.88 MHz gives ~30 kHz bin width and ~8 µs per waterfall row, which
+makes 500 µs spacing between hops show up as 60+ rows per dwell. Use
+<code class="docutils literal notranslate"><span class="pre">--simulate</span></code> to validate the plotting pipeline before bringing the
+loopback online.</p>
+<section id="observability-caveat">
+<h3>Observability caveat<a class="headerlink" href="#observability-caveat" title="Link to this heading"></a></h3>
+<p>Even with the waterfall, the chip-side path still needs an external
+loopback to be visible. Software can confirm everything except the
+actual converter output:</p>
+<ul class="simple">
+<li><p>Tick scheduler completion records prove the timed <code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code>
+fired at the requested device tick (<code class="docutils literal notranslate"><span class="pre">skew</span> <span class="pre">=</span> <span class="pre">+0</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gpio444..gpio447</span></code> (EMIO 32..35, the IOBUF input-side loopback) prove
+the bits reached the physical FMC pads.</p></li>
+<li><p>The AD9081 SPI readback proves the chip is configured for
+GPIO-driven FFH and that the profile FTWs are loaded.</p></li>
+</ul>
+<p>What software alone <em>cannot</em> confirm without instrumentation is that
+the converter actually emits the programmed tones. The <code class="docutils literal notranslate"><span class="pre">mini2</span></code> rig
+closes that loop with a TX→RX SMA loopback: the
+<code class="docutils literal notranslate"><span class="pre">test_rf_capture_detects_ffh_tone_sequence</span></code> hardware test and the
+end-to-end demo verify the converter output by FFT on every labgrid
+evidence run. On a rig without the loopback, a spectrum analyzer on
+the DAC output provides the same proof.</p>
+</section>
+</section>
+<section id="state-during-a-hop-burst">
+<h2>State during a hop burst<a class="headerlink" href="#state-during-a-hop-burst" title="Link to this heading"></a></h2>
+<pre  class="mermaid">
+        stateDiagram-v2
+    [*] --&gt; ProfilesProgrammed: app writes f0..f3
+    ProfilesProgrammed --&gt; GpioSourceArmed: app sets NCO source = GPIO
+    GpioSourceArmed --&gt; Queued: app submits N GPIO_WRITE descriptors
+    Queued --&gt; Selected: current_time_ticks reaches q_timestamp[0]
+    Selected --&gt; Selected: gpio_out updates profile selection
+    Selected --&gt; Loaded: software pulses DDSM FTW_LOAD_REQ
+    Loaded --&gt; Hopping: AD9081 emits selected f_i dwell
+    Hopping --&gt; Reported: REPORT_COMPLETION + completion_ack
+    Reported --&gt; [*]: all completions acked
+    </pre></section>
+<section id="verifying-the-hop-on-the-bench">
+<h2>Verifying the hop on the bench<a class="headerlink" href="#verifying-the-hop-on-the-bench" title="Link to this heading"></a></h2>
+<p>Without instrumentation you can only verify the Tick scheduler executed
+the GPIO sequence at the right ticks. To verify the AD9081 actually hopped
+frequency you need one of:</p>
+<ul class="simple">
+<li><p>a spectrum analyzer on the DAC output (visual confirmation of the hop
+pattern at the expected tone frequencies),</p></li>
+<li><p>a fast scope on the AD9081 output (zero-crossing rate change),</p></li>
+<li><p>a loopback to an AD9081 RX channel + capture buffer; spectral analysis
+of the captured samples reveals the hop pattern.</p></li>
+</ul>
+<p>The Tick side of the PoC is fully observable from software:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:10.0.0.211<span class="w"> </span>python3<span class="w"> </span>examples/ad9081_nco_hop_poc.py
+</pre></div>
+</div>
+<p>Sample output captured against the real ZCU102+AD9081 attached to
+labgrid place <code class="docutils literal notranslate"><span class="pre">mini2</span></code> (a historical capture from before the
+timebase-parameter fix — the “250.0 MHz” tick rate it reports was the
+lie described in the findings log; current builds report 100.0 MHz):</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>scheduler tick rate: 250.0 MHz, queue depth: 16
+t0 (current_time_ticks) = 199664560765
+----------------------------------------------------------------
+   seq      +ms            tick   profile        mask       value
+  0xa000  3000.000    200414560765         0  0x0000000f  0x00000000
+  0xa001  3500.000    200539560765         1  0x0000000f  0x00000001
+  0xa002  4000.000    200664560765         2  0x0000000f  0x00000002
+  0xa003  4500.000    200789560765         3  0x0000000f  0x00000003
+----------------------------------------------------------------
+submitting hop sequence...
+sleeping 5.5s to let the hop sequence fire...
+reading completions...
+  hop 0xa000 profile=0 status=EXECUTED       executed=200414560765 skew=+0 ticks (+0.000 us)
+  hop 0xa001 profile=1 status=EXECUTED       executed=200539560765 skew=+0 ticks (+0.000 us)
+  hop 0xa002 profile=2 status=EXECUTED       executed=200664560765 skew=+0 ticks (+0.000 us)
+  hop 0xa003 profile=3 status=EXECUTED       executed=200789560765 skew=+0 ticks (+0.000 us)
+----------------------------------------------------------------
+done. counters:
+  late_count     = 0
+  overflow_count = 0
+  queue_level    = 0
+</pre></div>
+</div>
+<p>Every <code class="docutils literal notranslate"><span class="pre">executed_timestamp_ticks</span></code> equals its requested timestamp exactly
+— <strong>zero ticks of skew, zero microseconds</strong> — demonstrating that the
+GPIO transitions happen on the FPGA cycle the scheduler queued them for.</p>
+<section id="implementation-notes-from-the-on-bench-run">
+<h3>Implementation notes from the on-bench run<a class="headerlink" href="#implementation-notes-from-the-on-bench-run" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Hop spacing must absorb libiio submission latency.</strong> Each
+<code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code> write is 12 sysfs writes inside the driver, and
+libiio-over-TCP adds ~50 ms per attribute write from a remote host.
+Four descriptors take ~2 s end-to-end to push, so the first hop’s
+<code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span></code> must be at least that far in the future (or set
+<code class="docutils literal notranslate"><span class="pre">LATE_EXECUTE_NOW</span></code>, which the example does as a safety net). The
+example uses 3 s as a comfortable margin.</p></li>
+<li><p><strong>Sleep until each hop is due, then ack it before the next one.</strong>
+Aggressive sub-100 ms polling of <code class="docutils literal notranslate"><span class="pre">completion_sequence_id</span></code> from the
+host <em>while nothing is pending</em> contends with the FPGA→driver
+writeback path on the AXI-Lite mutex and can mask completions, so
+<code class="docutils literal notranslate"><span class="pre">run_hop_plan</span></code> sleeps on the device clock until a hop’s tick and only
+then polls for its completion. It must not wait for the whole plan to
+fire first: the completion window holds every later reported hop until
+the previous one is acked (see “The completion window backpressures
+execution” below), so hops have to be spaced further apart than one
+read-and-ack takes.</p></li>
+<li><p><strong>Pre-run hardware reset.</strong> The driver does not expose a
+<code class="docutils literal notranslate"><span class="pre">flush_queue</span></code> / <code class="docutils literal notranslate"><span class="pre">reset_counters</span></code> attribute, and leftover state from
+an aborted run stays queued for the next one (see the findings log).
+<code class="docutils literal notranslate"><span class="pre">tick.ffh.flush_scheduler_queue</span></code> clears the slate with a direct
+CONTROL-register write over SSH (<code class="docutils literal notranslate"><span class="pre">busybox</span> <span class="pre">devmem</span></code>), and the FFH
+test/demo call it before every burst. Exposing a <code class="docutils literal notranslate"><span class="pre">control</span></code> attribute
+in the driver is a worthwhile follow-up.</p></li>
+</ul>
+</section>
+</section>
+<section id="extending-the-poc">
+<h2>Extending the PoC<a class="headerlink" href="#extending-the-poc" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>Larger hop banks</strong>: use more GPIO bits (currently <code class="docutils literal notranslate"><span class="pre">NCO_SELECT_MASK</span> <span class="pre">=</span> <span class="pre">0x0000_000F</span></code> for 4 bits → 16 profiles). Up to 32 bits available from
+<code class="docutils literal notranslate"><span class="pre">gpio_out</span></code>.</p></li>
+<li><p><strong>Combined coarse + fine NCO hops</strong>: split <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> into two slices,
+one for the coarse NCO profile-select, one for the fine NCO. Schedule
+both with the same timestamp — they execute on the same cycle because
+Tick preserves submission-order for equal timestamps.</p></li>
+<li><p><strong>PPS-aligned hops</strong>: set <code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> and <code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code>
+before scheduling so the hop schedule is rooted in PPS rather than the
+free-running counter.</p></li>
+<li><p><strong>Stream gate sync</strong>: use <code class="docutils literal notranslate"><span class="pre">STREAM_GATE</span></code> commands alongside the GPIO
+hops to mute/unmute the TX path around each transition.</p></li>
+</ul>
+</section>
+<section id="caveats">
+<h2>Caveats<a class="headerlink" href="#caveats" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>This is an FPGA-local timing PoC. The AD9081 itself has a small,
+deterministic latency from profile-select-change to DAC output —
+characterize it once for your board and add as a bias to the scheduled
+timestamps if your target jitter budget cares about it.</p></li>
+<li><p>The AD9081 driver attribute that switches NCO-select source to GPIO is
+driver-version-specific; consult the <code class="docutils literal notranslate"><span class="pre">iio_attr</span> <span class="pre">-d</span> <span class="pre">axi-ad9081-tx-hpc</span></code>
+dump on your target before running.</p></li>
+<li><p>The hop sequence must fit in the scheduler queue (16 entries by
+default). For longer sequences either grow <code class="docutils literal notranslate"><span class="pre">QUEUE_DEPTH</span></code> (RTL param) or
+refill the queue from a host worker as completions free slots.</p></li>
+</ul>
+</section>
+<section id="findings-log">
+<h2>Findings log<a class="headerlink" href="#findings-log" title="Link to this heading"></a></h2>
+<p>Hard-won discoveries from the 2026-07 mini2 bench sessions, in
+chronological order. Every fix already lives in the code and the
+sections above describe the post-fix world; this log preserves the
+evidence trail and the <em>why</em>.</p>
+<section id="superseded-the-chip-latches-only-one-pin-driven-hop-per-arming">
+<h3>Superseded: “the chip latches only one pin-driven hop per arming”<a class="headerlink" href="#superseded-the-chip-latches-only-one-pin-driven-hop-per-arming" title="Link to this heading"></a></h3>
+<p>The 2026-07-16/17 mini2 bench sessions took the pin path from
+“unproven” to “one hop from the pins verified end-to-end”, with the
+remaining blocker precisely characterized:</p>
+<p><strong>Proven working:</strong></p>
+<ul class="simple">
+<li><p>scheduler completions <code class="docutils literal notranslate"><span class="pre">EXECUTED</span></code> with zero tick skew; fabric EMIO
+(<code class="docutils literal notranslate"><span class="pre">gpio476..481</span></code>) <em>and</em> physical pad readback (IOBUF input side,
+<code class="docutils literal notranslate"><span class="pre">gpio444..449</span></code>) carry the driven bus;</p></li>
+<li><p>the <strong>chip sees the pins</strong>: <code class="docutils literal notranslate"><span class="pre">REG_GPIO_STATUS0/1</span></code> (0x33/0x34) decode
+our bus exactly as designed — bus[0..4] → <code class="docutils literal notranslate"><span class="pre">DAC_NCO_FFH2..FFH6_IN</span></code>,
+bus[5] → <code class="docutils literal notranslate"><span class="pre">DAC_NCO_STROBE_IN</span></code> (the FMC identity wiring is confirmed
+in-silicon; no schematic needed);</p></li>
+<li><p>chip FFH via SPI select hops within ~30 kHz at ~91 dB SNR over the
+rig loopback;</p></li>
+<li><p><strong>one pin-driven hop works</strong>: with the FFH bank programmed (see the
+index note below), <code class="docutils literal notranslate"><span class="pre">no_glitch=1</span></code> (<code class="docutils literal notranslate"><span class="pre">HOPF_CTRL0[5]</span></code>, per-DAC paged) and
+<code class="docutils literal notranslate"><span class="pre">main_ffh_gpio_mode_en=1</span></code>, the chip latches the pin word present at
+arming time and the RX tone moves to the matching bank slot.</p></li>
+</ul>
+<p><strong>The blocker:</strong> the latch fires exactly once per arming. Subsequent
+strobe rising edges (1 µs RZ pulses), strobe-held-high index changes
+(ADI’s gpio-hog style), 5 ms strobe dwells (verified by capture across
+the hop window), <code class="docutils literal notranslate"><span class="pre">phase_incontinuous</span></code>/<code class="docutils literal notranslate"><span class="pre">phase_coherent</span></code> modes, and
+re-arming via <code class="docutils literal notranslate"><span class="pre">main_ffh_gpio_mode_en</span></code> toggles all fail to re-trigger
+it. <code class="docutils literal notranslate"><span class="pre">0x044B=0</span></code> (SYNCOUT buffer off: our bench reading; a forum user’s FFH
+init in <a class="icon link reference external" href="https://ez.analog.com/rf/mixed-signal-front-ends-mxfe/f/q-a/601847/ad9082-fmca-ebz-gpio-ffh-affects-other-dac-ftw-selection" target="_blank">EngineerZone thread 601847</a>
+also writes it, “Without this paging is not working at all”, a user report
+rather than an ADI answer) switches the
+hop machine from “ignore pins” to “act once”; <code class="docutils literal notranslate"><span class="pre">ffh0/ffh1</span></code> live on the
+FMC-unreachable SYNC1OUTB± pins and read stuck-high unless unmuxed.</p>
+<p><strong>Two contract fixes discovered on the bench (already applied):</strong></p>
+<ul class="simple">
+<li><p>the ADI driver’s <code class="docutils literal notranslate"><span class="pre">main_nco_ffh_index</span></code> is 0-based over chip bank
+slots 1..31 (driver index N programs chip slot N+1), while the GPIO
+word selects chip slots directly — <code class="docutils literal notranslate"><span class="pre">tick.ffh.align_rf_path</span></code> now
+programs driver index <code class="docutils literal notranslate"><span class="pre">profile-1</span></code>;</p></li>
+<li><p>hop index 0 selects the chip’s unprogrammed FTW0 slot (tone
+collapses to DC): plans use slots 1..4.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">kernel/dts/zynqmp-zcu102-rev10-ad9081-m8-l4-vcxo122p88-tick-ffh.dts</span></code>
+adds <code class="docutils literal notranslate"><span class="pre">adi,ffh-hopf-via-gpio-enable</span></code> so the driver arms GPIO-FFH at
+probe (build inside an ADI Linux 2023_r2_p1 tree with
+<code class="docutils literal notranslate"><span class="pre">cpp</span> <span class="pre">-nostdinc</span> <span class="pre">-I</span> <span class="pre">include</span> <span class="pre">-I</span> <span class="pre">arch/arm64/boot/dts/xilinx</span> <span class="pre">...</span> <span class="pre">|</span> <span class="pre">dtc</span> <span class="pre">-&#64;</span></code>);
+it is deployed as <code class="docutils literal notranslate"><span class="pre">/boot/system.dtb</span></code> on the mini2 SD.</p>
+<p>This blocker was resolved the following day: the transfer trigger is
+the DDSM FTW load event, not the strobe — see “The working recipe”
+section earlier on this page. The RF-capture hardware test
+(<code class="docutils literal notranslate"><span class="pre">test_rf_capture_detects_ffh_tone_sequence</span></code>) has been green on every
+labgrid evidence run since; the only question still open with ADI is
+why the GPIO5 strobe itself never generates load events.</p>
+</section>
+<section id="the-timebase-parameter-lied-250-mhz-claimed-100-mhz-real">
+<h3>The timebase parameter lied: 250 MHz claimed, 100 MHz real<a class="headerlink" href="#the-timebase-parameter-lied-250-mhz-claimed-100-mhz-real" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">TIME_TICK_HZ</span></code> claimed 250 MHz while the scheduler runs on
+<code class="docutils literal notranslate"><span class="pre">sys_cpu_clk</span></code> = 100 MHz — and since the driver’s <code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code>
+attribute just reports the parameter, every consumer’s millisecond
+arithmetic was consistently wrong by 2.5x in wall time (measured
+99.988 MHz on the bench; a descriptor due at +1.5 s executed at
++3.76 s). The parameter now tells the truth (100 MHz) across the TCL,
+devicetree, bindings, and tests. A future RTL improvement could clock
+the counter from the 250 MHz device clock instead.</p>
+</section>
+<section id="the-completion-window-backpressures-execution">
+<h3>The completion window backpressures execution<a class="headerlink" href="#the-completion-window-backpressures-execution" title="Link to this heading"></a></h3>
+<p>Fabric-readback instrumentation exposed an important
+<code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler</span></code> semantic: with every descriptor carrying
+<code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code>, a command that comes due while an earlier
+completion is unacked <strong>waits for the ack</strong>. The one-entry completion
+window holds it, and it then runs and reports <code class="docutils literal notranslate"><span class="pre">LATE_EXECUTED</span></code> with its
+real dispatch tick. A hop’s index, strobe and release writes are 250
+ticks apart, so no host ack can land between them: reporting all three
+leaves only the index write on schedule and the strobe milliseconds
+late. Timed bursts must report sparsely. <code class="docutils literal notranslate"><span class="pre">build_hop_descriptors(...,</span> <span class="pre">report=&quot;hop&quot;)</span></code> reports one completion per hop, on the strobe rising
+edge, and <code class="docutils literal notranslate"><span class="pre">report=&quot;last&quot;</span></code> marks only the final descriptor as a
+burst-done marker; unreported writes are never held by the window.</p>
+<p>The same window applies between hops. A plan that reports one completion
+per hop still needs each completion acked before the next hop’s tick, or
+that hop is held and reports <code class="docutils literal notranslate"><span class="pre">LATE_EXECUTED</span></code>. <code class="docutils literal notranslate"><span class="pre">run_hop_plan</span></code> acks each
+hop as it fires; the RF demo runs <code class="docutils literal notranslate"><span class="pre">start_ack_pump</span></code> alongside the capture
+for the same reason.</p>
+</section>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="notebooks/ad9081-zcu102-tx-frequency-hopping.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a>
+    <a href="pluto-fastlock-hop.html" title="Next document (Alt+Shift+RightArrow)" class="next">PlutoSDR fastlock hopping via timed GPIO (PoC)</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

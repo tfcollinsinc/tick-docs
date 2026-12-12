@@ -1,0 +1,147 @@
+# Theory of operation — descriptor lifecycle
+
+A Tick descriptor goes through five stages between the host's
+`write` and the matching `completion` record. Understanding which
+stage takes which kind of latency is the difference between "Tick is
+just an IIO driver" and "Tick gives me sample-accurate edges".
+
+```{mermaid}
+stateDiagram-v2
+    [*] --> Prepared
+    Prepared --> Submitted: AXI-Lite write
+    Submitted --> Queued: timestamp not yet due
+    Submitted --> Dispatched: timestamp already due (LATE_EXECUTE_NOW)
+    Queued --> Dispatched: current_time_ticks reaches timestamp
+    Queued --> Dropped: timestamp in past, LATE_DROP flag
+    Dispatched --> Executed: family-specific output asserted
+    Executed --> Reported: REPORT_COMPLETION + ack
+    Reported --> [*]
+    Dropped --> [*]
+```
+
+## Stage 1 — Prepared
+
+A `tick.CommandDescriptor` instance is constructed in host memory.
+This is pure Python (or pure C in a userspace tool) — it has no
+timing properties. The descriptor carries:
+
+* `command_id` (e.g. `GPIO_WRITE`) + `target_id` (family + index)
+* `timestamp_ticks` (when to fire)
+* `flags` (`REPORT_COMPLETION`, `LATE_DROP`, `LATE_EXECUTE_NOW`)
+* `sequence_id` (host-chosen tag for matching completions)
+* four argument words whose meaning depends on the family
+
+See {doc}`command-interface` for the byte-exact layout.
+
+## Stage 2 — Submitted
+
+Software writes the 48-byte descriptor into the IP's descriptor
+window (`REG_DESC_0` … `REG_DESC_11`) and strobes `REG_DESC_PUSH`.
+This happens over AXI-Lite — in practice via the IIO driver's
+`command_descriptor` sysfs attribute or via direct mmap.
+
+This stage is **not** in the timing-critical path. The latency is:
+
+* user-to-kernel syscall (~µs)
+* IIO driver iteration over the 12 descriptor words (~µs)
+* the IP latches the descriptor into one queue slot (1-2 clocks)
+
+Total: tens to hundreds of microseconds, fully bounded by Linux
+scheduling and libiio round-trip time. The point of Tick is that
+this latency does **not** affect the firing edge: the timestamp was
+chosen ahead, and submission only needs to finish before the
+timestamp comes due.
+
+## Stage 3 — Queued
+
+The IP keeps a timestamp-sorted FIFO of descriptors that are not yet
+due. Two ordering rules matter:
+
+1. Sort key is `timestamp_ticks` ascending.
+2. Tie-break is **submission order** (FIFO across same-timestamp
+   commands), so software can rely on the order it pushed.
+
+Pending descriptors stay in the queue until the dispatcher pulls
+them out. If the queue is full at submission time the new descriptor
+is rejected with `Status.OVERFLOW`.
+
+## Stage 4 — Dispatched
+
+Once per clock the dispatcher looks at the head of the queue and
+compares its timestamp to `current_time_ticks`. When `current >= ts`
+the descriptor leaves the queue and is "due". What happens next
+depends on the late-policy flags:
+
+| Situation | LATE_DROP | LATE_EXECUTE_NOW | Neither |
+|-----------|-----------|------------------|---------|
+| Timestamp ≤ current | — | dispatched, status = `LATE_EXECUTED` | dispatched, status = `LATE` |
+| Timestamp > current at submit, then becomes due | dispatched, status = `EXECUTED` | dispatched, status = `EXECUTED` | dispatched, status = `EXECUTED` |
+| Already past at submit, LATE_DROP set | **dropped**, no completion fires | dispatched, status = `LATE_EXECUTED` | dispatched, status = `LATE` |
+
+`LATE_DROP` and `LATE_EXECUTE_NOW` are mutually exclusive; the
+descriptor validator rejects both being set together (the test in
+`tests/test_descriptor.py` exercises this; see {doc}`api` for the
+descriptor API surface).
+
+## Stage 5 — Executed
+
+Dispatch is just a routing decision. The actual side effect (asserting
+`gpio_out`, pulsing `marker_out[i]`, latching `stream_gate_en[i]`,
+strobing `tdd_sync_o[i]` + optional `tdd_start_o[i]`) happens on the
+**same clock edge** as the dispatch. There is no per-family pipeline
+delay — the FSM writes the output register the same cycle it pulls
+the descriptor.
+
+The completion record is staged into the one-entry completion window
+at the same clock. From the host's perspective:
+
+* `completion_sequence_id` → the descriptor's seq_id
+* `completion_status` → `EXECUTED` / `LATE_EXECUTED` / `LATE`
+* `completion_executed_timestamp_ticks` → the actual tick the
+  command fired on (usually equal to the descriptor's
+  `timestamp_ticks`, except when `LATE_EXECUTE_NOW` retimes it)
+* `command_irq` → asserted (if `REPORT_COMPLETION` flag was set)
+
+## Stage 6 — Reported
+
+The completion window is one entry deep. Software must `ack` (write
+`REG_COMP_POP`, exposed as the `completion_ack` IIO attribute) before
+another `REPORT_COMPLETION` descriptor can publish its record. If a
+new descriptor with `REPORT_COMPLETION` is queued while a previous
+record is unacked, the dispatcher **pauses** the queue head, so
+descriptors after it don't get to dispatch either.
+
+This is the most important behavioural quirk to know about:
+
+> A stale unacked completion blocks the entire FIFO, not just the
+> reporting descriptors.
+
+The hop PoCs handle this by acking stale completions on entry (see
+`wait_for_completion()` in `examples/ad9081_nco_hop_poc.py`) and by
+turning `REPORT_COMPLETION` off on every descriptor except the last
+in a burst — see {doc}`examples` for the full PoC walkthrough.
+
+## Putting it together — a four-hop burst
+
+```{mermaid}
+sequenceDiagram
+    participant App as Host app
+    participant Drv as Tick IIO driver
+    participant Q as Tick IP queue
+    participant Out as Output port
+    App->>Drv: 4x write command_descriptor seq 0..3
+    Drv->>Q: 4x AXI-Lite stage + push
+    Note over Q: descriptors sorted, queue level = 4
+    loop every clock until current_time_ticks reaches head
+        Q->>Q: idle, no head due
+    end
+    Q->>Out: dispatch seq 0
+    Q->>Out: dispatch seq 1
+    Q->>Out: dispatch seq 2
+    Q->>Out: dispatch seq 3
+    Q-->>App: completion seq 3 + IRQ
+    App->>Q: read + ack
+```
+
+For the same burst rendered as a real waveform on the Python register
+model, see the HDL simulation waveform example in {doc}`examples`.

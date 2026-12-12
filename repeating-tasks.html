@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="A repeating task submits one descriptor and asks the FPGA scheduler to execute that same action at a fixed device-time period. Use it when every occurrence has the same command, target, and payload—for example, emitting a marker every millisecond or applying the same GPIO write three times. The host is not in the execution-time path after submission." name="description" />
+
+    <title>Repeating Tasks &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Timebase Calibration on Real Hardware" href="example-timebase-calibration.html" />
+    <link rel="prev" title="Examples" href="examples.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">Repeating Tasks</a><ul>
+<li><a class="reference internal" href="#run-a-finite-repeat-in-simulation">Run a finite repeat in simulation</a></li>
+<li><a class="reference internal" href="#run-a-finite-repeat-on-hardware">Run a finite repeat on hardware</a></li>
+<li><a class="reference internal" href="#schedule-an-indefinite-repeat">Schedule an indefinite repeat</a></li>
+<li><a class="reference internal" href="#completion-and-lateness-behavior">Completion and lateness behavior</a></li>
+<li><a class="reference internal" href="#choosing-between-repeats-and-queued-one-shots">Choosing between repeats and queued one-shots</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="repeating-tasks">
+<h1>Repeating Tasks<a class="headerlink" href="#repeating-tasks" title="Link to this heading"></a></h1>
+<p>A repeating task submits one descriptor and asks the FPGA scheduler to execute
+that same action at a fixed device-time period. Use it when every occurrence has
+the same command, target, and payload—for example, emitting a marker every
+millisecond or applying the same GPIO write three times. The host is not in the
+execution-time path after submission.</p>
+<p>Tick supports finite and indefinite repeats when the device advertises
+<code class="docutils literal notranslate"><span class="pre">Capability.REPEAT</span></code> (<code class="docutils literal notranslate"><span class="pre">TICK_CAP_REPEAT</span></code>, bit 7). A repeat retains <strong>one queue
+slot for its entire lifetime</strong>.</p>
+<section id="run-a-finite-repeat-in-simulation">
+<h2>Run a finite repeat in simulation<a class="headerlink" href="#run-a-finite-repeat-in-simulation" title="Link to this heading"></a></h2>
+<p>The repository includes
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/examples/repeating_tasks.py" target="_blank"><code class="docutils literal notranslate"><span class="pre">examples/repeating_tasks.py</span></code></a>,
+which schedules three GPIO writes 100 ms apart on a 100 MHz timebase:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/repeating_tasks.py
+</pre></div>
+</div>
+<p>Expected output:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>occurrence=0 requested=100000000 executed=100000000
+occurrence=1 requested=110000000 executed=110000000
+occurrence=2 requested=120000000 executed=120000000
+repeat complete; queue_level=0
+</pre></div>
+</div>
+<p>The core descriptor is:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommandDescriptor</span><span class="p">,</span> <span class="n">CommandID</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span> <span class="n">TargetFamily</span>
+
+<span class="n">repeat</span> <span class="o">=</span> <span class="n">CommandDescriptor</span><span class="p">(</span>
+    <span class="n">command_id</span><span class="o">=</span><span class="n">CommandID</span><span class="o">.</span><span class="n">GPIO_WRITE</span><span class="p">,</span>
+    <span class="n">target_id</span><span class="o">=</span><span class="n">TargetFamily</span><span class="o">.</span><span class="n">GPIO</span><span class="p">,</span>
+    <span class="n">timestamp_ticks</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">,</span>  <span class="c1"># occurrence zero</span>
+    <span class="n">flags</span><span class="o">=</span><span class="n">Flag</span><span class="o">.</span><span class="n">REPEAT</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">REPORT_COMPLETION</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">LATE_EXECUTE_NOW</span><span class="p">,</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="p">(</span>
+        <span class="mh">0xFF</span><span class="p">,</span>  <span class="c1"># args[0]: GPIO mask</span>
+        <span class="mh">0x5A</span><span class="p">,</span>  <span class="c1"># args[1]: GPIO value</span>
+        <span class="mi">3</span><span class="p">,</span>  <span class="c1"># args[2]: total occurrences</span>
+        <span class="mi">10_000_000</span><span class="p">,</span>  <span class="c1"># args[3]: period ticks (100 ms at 100 MHz)</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">timestamp_ticks</span></code> is the requested time for occurrence zero. <code class="docutils literal notranslate"><span class="pre">args[2]</span></code> is the
+total count, not the number of repetitions after the first occurrence.
+<code class="docutils literal notranslate"><span class="pre">args[3]</span></code> must be nonzero. The descriptor’s <code class="docutils literal notranslate"><span class="pre">repeat_count</span></code> and
+<code class="docutils literal notranslate"><span class="pre">repeat_period_ticks</span></code> properties expose those two fields for inspection.</p>
+</section>
+<section id="run-a-finite-repeat-on-hardware">
+<h2>Run a finite repeat on hardware<a class="headerlink" href="#run-a-finite-repeat-on-hardware" title="Link to this heading"></a></h2>
+<p>Install Tick with the hardware dependencies and set the libiio URI for a target
+running repeat-capable Tick HDL and its matching driver:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[hardware]"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target-address&gt;
+iio_attr<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$TICK_IIO_URI</span><span class="s2">"</span><span class="w"> </span>-d<span class="w"> </span>axi-timed-command-scheduler<span class="w"> </span>capability_bitmap
+</pre></div>
+</div>
+<p>The capability bitmap must include <code class="docutils literal notranslate"><span class="pre">0x80</span></code>. This complete script submits three
+GPIO occurrences two seconds apart and validates every completion:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">Capability</span><span class="p">,</span> <span class="n">CommandDescriptor</span><span class="p">,</span> <span class="n">CommandID</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span> <span class="n">Status</span><span class="p">,</span> <span class="n">TargetFamily</span>
+
+<span class="n">URI</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"TICK_IIO_URI"</span><span class="p">]</span>
+<span class="n">DEVICE</span> <span class="o">=</span> <span class="s2">"axi-timed-command-scheduler"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">attr</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"iio_attr"</span><span class="p">,</span> <span class="s2">"-u"</span><span class="p">,</span> <span class="n">URI</span><span class="p">,</span> <span class="s2">"-d"</span><span class="p">,</span> <span class="n">DEVICE</span><span class="p">,</span> <span class="n">name</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">command</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+        <span class="n">command</span><span class="p">,</span>
+        <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+        <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">STDOUT</span><span class="p">,</span>
+        <span class="n">timeout</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_int</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">attr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">descriptor_words</span><span class="p">(</span><span class="n">descriptor</span><span class="p">:</span> <span class="n">CommandDescriptor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="n">descriptor</span><span class="o">.</span><span class="n">pack</span><span class="p">()</span>
+    <span class="k">return</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"0x</span><span class="si">{</span><span class="nb">int</span><span class="o">.</span><span class="n">from_bytes</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="n">offset</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">4</span><span class="p">],</span><span class="w"> </span><span class="s1">'little'</span><span class="p">)</span><span class="si">:</span><span class="s2">08x</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">payload</span><span class="p">),</span> <span class="mi">4</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="n">capabilities</span> <span class="o">=</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"capability_bitmap"</span><span class="p">)</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">capabilities</span> <span class="o">&amp;</span> <span class="n">Capability</span><span class="o">.</span><span class="n">REPEAT</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"loaded Tick image does not support repeating tasks"</span><span class="p">)</span>
+
+<span class="n">tick_hz</span> <span class="o">=</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"time_tick_hz"</span><span class="p">)</span>
+<span class="n">period_ticks</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">tick_hz</span>
+<span class="n">start_ticks</span> <span class="o">=</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"current_time_ticks"</span><span class="p">)</span> <span class="o">+</span> <span class="n">tick_hz</span>
+<span class="n">repeat</span> <span class="o">=</span> <span class="n">CommandDescriptor</span><span class="p">(</span>
+    <span class="n">command_id</span><span class="o">=</span><span class="n">CommandID</span><span class="o">.</span><span class="n">GPIO_WRITE</span><span class="p">,</span>
+    <span class="n">target_id</span><span class="o">=</span><span class="n">TargetFamily</span><span class="o">.</span><span class="n">GPIO</span><span class="p">,</span>
+    <span class="n">timestamp_ticks</span><span class="o">=</span><span class="n">start_ticks</span><span class="p">,</span>
+    <span class="n">flags</span><span class="o">=</span><span class="n">Flag</span><span class="o">.</span><span class="n">REPEAT</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">REPORT_COMPLETION</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">LATE_EXECUTE_NOW</span><span class="p">,</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="mh">0xFF</span><span class="p">,</span> <span class="mh">0x5A</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">period_ticks</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="c1"># Clear a stale completion before submitting. This does not flush the queue.</span>
+<span class="n">attr</span><span class="p">(</span><span class="s2">"completion_ack"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span>
+<span class="n">attr</span><span class="p">(</span><span class="s2">"command_descriptor"</span><span class="p">,</span> <span class="n">descriptor_words</span><span class="p">(</span><span class="n">repeat</span><span class="p">))</span>
+
+<span class="k">for</span> <span class="n">occurrence</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="mi">5</span>
+    <span class="k">while</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">deadline</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_sequence_id"</span><span class="p">)</span> <span class="o">==</span> <span class="n">repeat</span><span class="o">.</span><span class="n">sequence_id</span>
+            <span class="ow">and</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_status"</span><span class="p">)</span> <span class="o">==</span> <span class="n">Status</span><span class="o">.</span><span class="n">EXECUTED</span>
+        <span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.01</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no completion for occurrence </span><span class="si">{</span><span class="n">occurrence</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">expected</span> <span class="o">=</span> <span class="n">start_ticks</span> <span class="o">+</span> <span class="n">occurrence</span> <span class="o">*</span> <span class="n">period_ticks</span>
+    <span class="k">assert</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_requested_timestamp_ticks"</span><span class="p">)</span> <span class="o">==</span> <span class="n">expected</span>
+    <span class="k">assert</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_executed_timestamp_ticks"</span><span class="p">)</span> <span class="o">==</span> <span class="n">expected</span>
+    <span class="k">assert</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"completion_detail"</span><span class="p">)</span> <span class="o">==</span> <span class="n">occurrence</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"occurrence </span><span class="si">{</span><span class="n">occurrence</span><span class="si">}</span><span class="s2"> executed at tick </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># REPORT_COMPLETION uses a one-entry window. Acknowledge every occurrence</span>
+    <span class="c1"># so the next reported occurrence can execute.</span>
+    <span class="n">attr</span><span class="p">(</span><span class="s2">"completion_ack"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span>
+
+<span class="k">assert</span> <span class="n">read_int</span><span class="p">(</span><span class="s2">"queue_level"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+</pre></div>
+</div>
+<p>Use a period long enough for the host to read and acknowledge each completion.
+The physical HIL test uses a two-second period because network-backed sysfs
+reads occur between occurrences. If per-occurrence records are unnecessary,
+omit <code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code>; the task then runs without completion-window
+backpressure.</p>
+</section>
+<section id="schedule-an-indefinite-repeat">
+<h2>Schedule an indefinite repeat<a class="headerlink" href="#schedule-an-indefinite-repeat" title="Link to this heading"></a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">args[2]</span></code> to zero while keeping <code class="docutils literal notranslate"><span class="pre">Flag.REPEAT</span></code> and a nonzero period:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">indefinite</span> <span class="o">=</span> <span class="n">CommandDescriptor</span><span class="p">(</span>
+    <span class="n">command_id</span><span class="o">=</span><span class="n">CommandID</span><span class="o">.</span><span class="n">MARKER_PULSE</span><span class="p">,</span>
+    <span class="n">target_id</span><span class="o">=</span><span class="n">TargetFamily</span><span class="o">.</span><span class="n">MARKER</span><span class="p">,</span>
+    <span class="n">timestamp_ticks</span><span class="o">=</span><span class="n">start_ticks</span><span class="p">,</span>
+    <span class="n">flags</span><span class="o">=</span><span class="n">Flag</span><span class="o">.</span><span class="n">REPEAT</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">LATE_EXECUTE_NOW</span><span class="p">,</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">43</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">period_ticks</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">assert</span> <span class="n">indefinite</span><span class="o">.</span><span class="n">repeat_count</span> <span class="ow">is</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<p>An indefinite repeat keeps its queue slot until reset or queue flush. Tick does
+not currently cancel one sequence independently. To stop it through IIO:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>iio_attr<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$TICK_IIO_URI</span><span class="s2">"</span><span class="w"> </span>-d<span class="w"> </span>axi-timed-command-scheduler<span class="w"> </span>flush_queue<span class="w"> </span><span class="m">1</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">flush_queue</span></code> stops <strong>all</strong> pending one-shots and repeat continuations, so do not
+use it as though it only cancels the indefinite series.</p>
+</section>
+<section id="completion-and-lateness-behavior">
+<h2>Completion and lateness behavior<a class="headerlink" href="#completion-and-lateness-behavior" title="Link to this heading"></a></h2>
+<p>When <code class="docutils literal notranslate"><span class="pre">REPORT_COMPLETION</span></code> is set, each occurrence produces a completion with:</p>
+<ul class="simple">
+<li><p>the repeat’s unchanged <code class="docutils literal notranslate"><span class="pre">sequence_id</span></code>;</p></li>
+<li><p>that occurrence’s requested and executed timestamps; and</p></li>
+<li><p>its zero-based occurrence index in <code class="docutils literal notranslate"><span class="pre">completion_detail</span></code> (modulo 2^32).</p></li>
+</ul>
+<p>Lateness is evaluated independently for each occurrence:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">LATE_EXECUTE_NOW</span></code> executes one late occurrence at the current tick;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LATE_DROP</span></code>, or no explicit late flag, drops that occurrence; and</p></li>
+<li><p>either policy consumes one finite occurrence and rebases the next request to
+<code class="docutils literal notranslate"><span class="pre">current_time_ticks</span> <span class="pre">+</span> <span class="pre">period_ticks</span></code>, avoiding an unbounded catch-up burst.</p></li>
+</ul>
+<p>A 64-bit timestamp overflow while scheduling the next occurrence terminates the
+series with <code class="docutils literal notranslate"><span class="pre">Status.REPEAT_OVERFLOW</span></code>.</p>
+</section>
+<section id="choosing-between-repeats-and-queued-one-shots">
+<h2>Choosing between repeats and queued one-shots<a class="headerlink" href="#choosing-between-repeats-and-queued-one-shots" title="Link to this heading"></a></h2>
+<p>Use a repeat when the command payload and period are constant. Queue separate
+one-shot descriptors when values, targets, or intervals change between
+occurrences. Repeats are queue-efficient, but their command, target,
+<code class="docutils literal notranslate"><span class="pre">args[0:1]</span></code>, flags, and sequence ID remain fixed for the series.</p>
+<p>For the wire-level contract and status values, see
+<a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a>. For the validated ADRV9009-ZU11EG physical workflow,
+see <a class="reference internal" href="adrv9009-zu11eg-bringup.html"><span class="doc">ADRV9009-ZU11EG (tron) — hardware-validated via JTAG production boot</span></a>.</p>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="examples.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Examples</a>
+    <a href="example-timebase-calibration.html" title="Next document (Alt+Shift+RightArrow)" class="next">Timebase Calibration on Real Hardware</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

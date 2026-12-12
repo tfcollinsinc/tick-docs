@@ -1,0 +1,7 @@
+advertised time_tick_hz : 100.0000 MHz
+sampling 240 points at 12.5 ms spacing ...
+measured timebase       : 99.9969 MHz over 3.13 s
+parameter error         : -31 ppm (-0.003 %)
+fit residuals           : rms 62.0 us, max 331.0 us
+wrote /tmp/tick-hardware-evidence-timing/tick-timebase-calibration.png and /tmp/tick-hardware-evidence-timing/tick-timebase-calibration-dark.png
+PASS: measured timebase within 2.0% of advertised

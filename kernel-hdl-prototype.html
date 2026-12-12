@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This repository includes an initial implementation slice for the timed command scheduler described in the architecture proposal." name="description" />
+
+    <title>Kernel And HDL Prototype &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="HDL and Linux Integration Plan" href="integration-plan.html" />
+    <link rel="prev" title="Architecture Proposal" href="architecture-proposal.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".rst">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">Kernel And HDL Prototype</a><ul>
+<li><a class="reference internal" href="#scope">Scope</a></li>
+<li><a class="reference internal" href="#adi-hdl-integration">ADI HDL Integration</a></li>
+<li><a class="reference internal" href="#linux-driver">Linux Driver</a></li>
+<li><a class="reference internal" href="#completion-register-window">Completion register window</a></li>
+<li><a class="reference internal" href="#testing">Testing</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="kernel-and-hdl-prototype">
+<h1>Kernel And HDL Prototype<a class="headerlink" href="#kernel-and-hdl-prototype" title="Link to this heading"></a></h1>
+<p>This repository includes an initial implementation slice for the timed command
+scheduler described in the architecture proposal.</p>
+<section id="scope">
+<h2>Scope<a class="headerlink" href="#scope" title="Link to this heading"></a></h2>
+<p>The implemented hardware target is intentionally narrow:</p>
+<ul class="simple">
+<li><p>AXI-Lite register block named <code class="docutils literal notranslate"><span class="pre">axi_timed_command_scheduler</span></code>.</p></li>
+<li><p>64-bit device-time counter.</p></li>
+<li><p>Descriptor push window using the documented 48-byte descriptor layout.</p></li>
+<li><p>FIFO queue with late and overflow accounting.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> hard-timed command target.</p></li>
+<li><p>Completion registers for executed, late, overflow, unsupported, and
+bad-descriptor status.</p></li>
+</ul>
+<p>The AD9081 JESD204, util FIFO, AXI-DMAC, and converter-control paths are not
+modified by this slice.</p>
+</section>
+<section id="adi-hdl-integration">
+<h2>ADI HDL Integration<a class="headerlink" href="#adi-hdl-integration" title="Link to this heading"></a></h2>
+<p>The integration artifact is written for the Analog Devices HDL branch
+<code class="docutils literal notranslate"><span class="pre">hdl_2026_r1</span></code> and the project:</p>
+<p><code class="docutils literal notranslate"><span class="pre">projects/ad9081_fmca_ebz/zcu102</span></code></p>
+<p>Files:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler_ip.tcl</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hdl/projects/ad9081_fmca_ebz/zcu102/tick_ad9081_zcu102.tcl</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">scripts/prepare_adi_hdl.py</span></code></p></li>
+</ul>
+<p>Prepare a local ADI HDL checkout with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>--branch<span class="w"> </span>hdl_2026_r1<span class="w"> </span>https://github.com/analogdevicesinc/hdl.git<span class="w"> </span>adi-hdl
+python<span class="w"> </span>scripts/prepare_adi_hdl.py<span class="w"> </span>adi-hdl
+</pre></div>
+</div>
+<p>To prepare the checkout and launch the AD9081-FMCA-EBZ ZCU102 Vivado build
+through the ADI project Makefile, run:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/build_adi_hdl_tick.sh<span class="w"> </span>adi-hdl
+</pre></div>
+</div>
+<p>Full builds require Vivado 2025.1 with ZCU102 part support for
+<code class="docutils literal notranslate"><span class="pre">xczu9eg-ffvb1156-2-e</span></code>. The helper checks this before modifying the ADI HDL
+checkout so an incompatible Vivado install fails quickly. The <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--plan</span></code> modes remain usable without Vivado.</p>
+<p>The helper accepts <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> to print the preparation and <code class="docutils literal notranslate"><span class="pre">make</span></code> commands
+without invoking Vivado. Additional arguments after the checkout path are passed
+to <code class="docutils literal notranslate"><span class="pre">make</span></code> for local ADI HDL settings such as <code class="docutils literal notranslate"><span class="pre">ADI_IGNORE_VERSION_CHECK=1</span></code>.
+Use <code class="docutils literal notranslate"><span class="pre">--plan</span></code> to prepare the checkout and run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-n</span></code> so the captured
+<code class="docutils literal notranslate"><span class="pre">adi-hdl-build.log</span></code> shows the ADI Vivado command plan without executing
+Vivado.
+It writes a timestamped evidence directory under <code class="docutils literal notranslate"><span class="pre">/tmp</span></code> by default; set
+<code class="docutils literal notranslate"><span class="pre">EVIDENCE_DIR=/path/to/run</span></code> to choose a location. Preserve <code class="docutils literal notranslate"><span class="pre">summary.txt</span></code>
+and <code class="docutils literal notranslate"><span class="pre">adi-hdl-build.log</span></code> from that directory as Vivado build evidence, along
+with the recorded <code class="docutils literal notranslate"><span class="pre">bitstream_artifact=ad9081_fmca_ebz_zcu102.bit</span></code> and
+<code class="docutils literal notranslate"><span class="pre">bitstream_sha256=&lt;sha256&gt;</span></code> summary lines.
+Validate the captured directory with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/verify_tick_evidence.py<span class="w"> </span>adi-hdl<span class="w"> </span>/path/to/adi-hdl-evidence
+</pre></div>
+</div>
+<p>The preparation script copies the Tick RTL into <code class="docutils literal notranslate"><span class="pre">library/</span></code>, adds the RTL file
+to the AD9081/ZCU102 project file list, and patches <code class="docutils literal notranslate"><span class="pre">system_bd.tcl</span></code> to source
+the Tick integration fragment after the standard ADI block design is created.</p>
+<p>The TCL fragment instantiates the scheduler as a Vivado module reference, maps
+it at HDL logical address <code class="docutils literal notranslate"><span class="pre">0x40010000</span></code> through ADI’s
+<code class="docutils literal notranslate"><span class="pre">ad_cpu_interconnect</span></code> helper, which maps to Linux physical address
+<code class="docutils literal notranslate"><span class="pre">0x80010000</span></code>, and exports
+the first GPIO output port. It ties <code class="docutils literal notranslate"><span class="pre">pps_in</span></code> low for the first GPIO-only
+prototype, so <code class="docutils literal notranslate"><span class="pre">pps_present</span></code> remains <code class="docutils literal notranslate"><span class="pre">0</span></code> until a board-specific PPS source is
+wired into the block design. The RTL carries Vivado <code class="docutils literal notranslate"><span class="pre">X_INTERFACE_INFO</span></code>
+attributes so the <code class="docutils literal notranslate"><span class="pre">S_AXI</span></code> interface can be discovered from the module.</p>
+</section>
+<section id="linux-driver">
+<h2>Linux Driver<a class="headerlink" href="#linux-driver" title="Link to this heading"></a></h2>
+<p>The prototype Linux driver lives under <code class="docutils literal notranslate"><span class="pre">kernel/</span></code> and builds as an out-of-tree
+module against available kernel headers:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>/lib/modules/<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span>/build<span class="w"> </span><span class="nv">M</span><span class="o">=</span><span class="nv">$PWD</span>/kernel<span class="w"> </span>modules
+</pre></div>
+</div>
+<p>The driver binds to:</p>
+<p><code class="docutils literal notranslate"><span class="pre">adi,axi-timed-command-scheduler-1.0</span></code></p>
+<p>It registers an IIO device named <code class="docutils literal notranslate"><span class="pre">axi-timed-command-scheduler</span></code> and exposes
+bring-up attributes:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">time_tick_hz</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">queue_depth</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">queue_level</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">late_count</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">overflow_count</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pps_present</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">time_aligned</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">time_epoch_ticks</span></code> read/write epoch value loaded by the next armed PPS edge</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">arm_time_next_pps</span></code> write-only PPS epoch arm</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">capability_bitmap</span></code> with bit 0 for the GPIO hard-timed target and bit 1
+for PPS epoch arm/load support</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code> write-only descriptor submission</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_sequence_id</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_status</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_command_id</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_target_id</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_requested_timestamp_ticks</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_executed_timestamp_ticks</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_detail</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">completion_ack</span></code> write-only completion pop</p></li>
+</ul>
+</section>
+<section id="completion-register-window">
+<h2>Completion register window<a class="headerlink" href="#completion-register-window" title="Link to this heading"></a></h2>
+<p>The HDL exposes the host-visible completion record as a one-entry AXI-Lite
+window. Multiword fields are little-endian, low word first:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Offset</p></th>
+<th class="head"><p>IIO attribute or action</p></th>
+<th class="head"><p>Field</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x100</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_sequence_id</span></code></p></td>
+<td><p>Sequence ID</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x104</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_target_id</span></code>/<code class="docutils literal notranslate"><span class="pre">completion_command_id</span></code></p></td>
+<td><p>Target ID in bits 31:16, command ID in bits 15:0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x108</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_requested_timestamp_ticks[31:0]</span></code></p></td>
+<td><p>Requested timestamp low word</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x10c</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_requested_timestamp_ticks[63:32]</span></code></p></td>
+<td><p>Requested timestamp high word</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x110</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_executed_timestamp_ticks[31:0]</span></code></p></td>
+<td><p>Executed timestamp low word, or zero for non-executed results</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x114</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_executed_timestamp_ticks[63:32]</span></code></p></td>
+<td><p>Executed timestamp high word, or zero for non-executed results</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x118</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_status</span></code></p></td>
+<td><p>Completion status enum value</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">0x11c</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_detail</span></code></p></td>
+<td><p>Status-specific detail word; currently zero</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0x120</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">completion_ack</span></code></p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">1</span></code> to pop the pending completion</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">command_descriptor</span></code> accepts twelve comma- or whitespace-separated 32-bit
+words. The words are the documented 48-byte command descriptor in little-endian
+register order:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>version_size, command_target, timestamp_lo, timestamp_hi,
+flags, sequence_id, arg0, arg1, arg2, arg3, reserved0, reserved1
+</pre></div>
+</div>
+<p>This text attribute is a first bring-up path over normal IIO sysfs attributes.
+It maps directly to the HDL descriptor push window and can be replaced by a
+binary or buffered submission path after board-level timing is proven.</p>
+<p>The device-tree binding and ZCU102 include fragment are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">kernel/dt-bindings/iio/adi,axi-timed-command-scheduler.yaml</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtsi</span></code></p></li>
+</ul>
+</section>
+<section id="testing">
+<h2>Testing<a class="headerlink" href="#testing" title="Link to this heading"></a></h2>
+<p>Local simulated coverage includes:</p>
+<ul class="simple">
+<li><p>Python register-level model tests for future GPIO execution, late drop, and
+overflow.</p></li>
+<li><p>Icarus Verilog simulation of <code class="docutils literal notranslate"><span class="pre">hdl/sim/tb_axi_timed_command_scheduler.v</span></code>
+when <code class="docutils literal notranslate"><span class="pre">iverilog</span></code> and <code class="docutils literal notranslate"><span class="pre">vvp</span></code> are available.</p></li>
+<li><p>Structural checks for HDL, ADI integration, driver, binding, and hardware
+test artifacts.</p></li>
+<li><p>Out-of-tree kernel module compilation against the local kernel headers.</p></li>
+</ul>
+<p>The HDL simulation can be run directly with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>iverilog<span class="w"> </span>-g2012<span class="w"> </span>-Wall<span class="w"> </span>-o<span class="w"> </span>/tmp/tick_scheduler_tb.vvp<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>hdl/sim/tb_axi_timed_command_scheduler.v<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v
+vvp<span class="w"> </span>/tmp/tick_scheduler_tb.vvp
+</pre></div>
+</div>
+<p>On Ubuntu hosts without <code class="docutils literal notranslate"><span class="pre">iverilog</span></code> installed and without passwordless
+<code class="docutils literal notranslate"><span class="pre">sudo</span></code>, the repository helper can unpack the distro package into <code class="docutils literal notranslate"><span class="pre">/tmp</span></code> and
+export tool paths for the pytest harness:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/bootstrap_local_iverilog.sh
+<span class="nb">source</span><span class="w"> </span>/tmp/tick-local-iverilog/env.sh
+pytest<span class="w"> </span>-q<span class="w"> </span>tests/test_hdl_simulation.py::test_axi_timed_command_scheduler_verilog_simulation<span class="w"> </span>-rs
+</pre></div>
+</div>
+<p>The final evidence runner captures the local structure and executable
+simulation gate under <code class="docutils literal notranslate"><span class="pre">local-hdl/local-hdl-checks.log</span></code> and records
+<code class="docutils literal notranslate"><span class="pre">local-hdl/summary.txt</span></code> with <code class="docutils literal notranslate"><span class="pre">commit=</span></code>, <code class="docutils literal notranslate"><span class="pre">iverilog_version=</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">vvp_version=</span></code> provenance. Validate that portion directly with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/verify_tick_evidence.py<span class="w"> </span>local-hdl<span class="w"> </span>/path/to/final-evidence/local-hdl
+</pre></div>
+</div>
+<p>Hardware tests live in <code class="docutils literal notranslate"><span class="pre">hardware_tests/</span></code> and require a board URI:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:zcu102-hostname<span class="w"> </span>pytest<span class="w"> </span>hardware_tests
+</pre></div>
+</div>
+<p>The hardware tests verify IIO visibility and expected attributes. Timing
+accuracy still requires board-specific GPIO wiring plus scope or logic-analyzer
+evidence, as described in the verification plan.
+Validate a captured hardware evidence directory with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scripts/verify_tick_evidence.py<span class="w"> </span>hardware<span class="w"> </span>/path/to/hardware-evidence
+</pre></div>
+</div>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="architecture-proposal.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Architecture Proposal</a>
+    <a href="integration-plan.html" title="Next document (Alt+Shift+RightArrow)" class="next">HDL and Linux Integration Plan</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

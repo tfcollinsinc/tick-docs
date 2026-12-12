@@ -1,0 +1,238 @@
+Kernel And HDL Prototype
+========================
+
+This repository includes an initial implementation slice for the timed command
+scheduler described in the architecture proposal.
+
+Scope
+-----
+
+The implemented hardware target is intentionally narrow:
+
+* AXI-Lite register block named ``axi_timed_command_scheduler``.
+* 64-bit device-time counter.
+* Descriptor push window using the documented 48-byte descriptor layout.
+* FIFO queue with late and overflow accounting.
+* ``GPIO_WRITE`` hard-timed command target.
+* Completion registers for executed, late, overflow, unsupported, and
+  bad-descriptor status.
+
+The AD9081 JESD204, util FIFO, AXI-DMAC, and converter-control paths are not
+modified by this slice.
+
+ADI HDL Integration
+-------------------
+
+The integration artifact is written for the Analog Devices HDL branch
+``hdl_2026_r1`` and the project:
+
+``projects/ad9081_fmca_ebz/zcu102``
+
+Files:
+
+* ``hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v``
+* ``hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler_ip.tcl``
+* ``hdl/projects/ad9081_fmca_ebz/zcu102/tick_ad9081_zcu102.tcl``
+* ``scripts/prepare_adi_hdl.py``
+
+Prepare a local ADI HDL checkout with:
+
+.. code-block:: bash
+
+   git clone --branch hdl_2026_r1 https://github.com/analogdevicesinc/hdl.git adi-hdl
+   python scripts/prepare_adi_hdl.py adi-hdl
+
+To prepare the checkout and launch the AD9081-FMCA-EBZ ZCU102 Vivado build
+through the ADI project Makefile, run:
+
+.. code-block:: bash
+
+   scripts/build_adi_hdl_tick.sh adi-hdl
+
+Full builds require Vivado 2025.1 with ZCU102 part support for
+``xczu9eg-ffvb1156-2-e``. The helper checks this before modifying the ADI HDL
+checkout so an incompatible Vivado install fails quickly. The ``--dry-run`` and
+``--plan`` modes remain usable without Vivado.
+
+The helper accepts ``--dry-run`` to print the preparation and ``make`` commands
+without invoking Vivado. Additional arguments after the checkout path are passed
+to ``make`` for local ADI HDL settings such as ``ADI_IGNORE_VERSION_CHECK=1``.
+Use ``--plan`` to prepare the checkout and run ``make -n`` so the captured
+``adi-hdl-build.log`` shows the ADI Vivado command plan without executing
+Vivado.
+It writes a timestamped evidence directory under ``/tmp`` by default; set
+``EVIDENCE_DIR=/path/to/run`` to choose a location. Preserve ``summary.txt``
+and ``adi-hdl-build.log`` from that directory as Vivado build evidence, along
+with the recorded ``bitstream_artifact=ad9081_fmca_ebz_zcu102.bit`` and
+``bitstream_sha256=<sha256>`` summary lines.
+Validate the captured directory with:
+
+.. code-block:: bash
+
+   scripts/verify_tick_evidence.py adi-hdl /path/to/adi-hdl-evidence
+
+The preparation script copies the Tick RTL into ``library/``, adds the RTL file
+to the AD9081/ZCU102 project file list, and patches ``system_bd.tcl`` to source
+the Tick integration fragment after the standard ADI block design is created.
+
+The TCL fragment instantiates the scheduler as a Vivado module reference, maps
+it at HDL logical address ``0x40010000`` through ADI's
+``ad_cpu_interconnect`` helper, which maps to Linux physical address
+``0x80010000``, and exports
+the first GPIO output port. It ties ``pps_in`` low for the first GPIO-only
+prototype, so ``pps_present`` remains ``0`` until a board-specific PPS source is
+wired into the block design. The RTL carries Vivado ``X_INTERFACE_INFO``
+attributes so the ``S_AXI`` interface can be discovered from the module.
+
+Linux Driver
+------------
+
+The prototype Linux driver lives under ``kernel/`` and builds as an out-of-tree
+module against available kernel headers:
+
+.. code-block:: bash
+
+   make -C /lib/modules/$(uname -r)/build M=$PWD/kernel modules
+
+The driver binds to:
+
+``adi,axi-timed-command-scheduler-1.0``
+
+It registers an IIO device named ``axi-timed-command-scheduler`` and exposes
+bring-up attributes:
+
+* ``current_time_ticks``
+* ``time_tick_hz``
+* ``queue_depth``
+* ``queue_level``
+* ``late_count``
+* ``overflow_count``
+* ``pps_present``
+* ``time_aligned``
+* ``time_epoch_ticks`` read/write epoch value loaded by the next armed PPS edge
+* ``arm_time_next_pps`` write-only PPS epoch arm
+* ``capability_bitmap`` with bit 0 for the GPIO hard-timed target and bit 1
+  for PPS epoch arm/load support
+* ``command_descriptor`` write-only descriptor submission
+* ``completion_sequence_id``
+* ``completion_status``
+* ``completion_command_id``
+* ``completion_target_id``
+* ``completion_requested_timestamp_ticks``
+* ``completion_executed_timestamp_ticks``
+* ``completion_detail``
+* ``completion_ack`` write-only completion pop
+
+Completion register window
+--------------------------
+
+The HDL exposes the host-visible completion record as a one-entry AXI-Lite
+window. Multiword fields are little-endian, low word first:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Offset
+     - IIO attribute or action
+     - Field
+   * - ``0x100``
+     - ``completion_sequence_id``
+     - Sequence ID
+   * - ``0x104``
+     - ``completion_target_id``/``completion_command_id``
+     - Target ID in bits 31:16, command ID in bits 15:0
+   * - ``0x108``
+     - ``completion_requested_timestamp_ticks[31:0]``
+     - Requested timestamp low word
+   * - ``0x10c``
+     - ``completion_requested_timestamp_ticks[63:32]``
+     - Requested timestamp high word
+   * - ``0x110``
+     - ``completion_executed_timestamp_ticks[31:0]``
+     - Executed timestamp low word, or zero for non-executed results
+   * - ``0x114``
+     - ``completion_executed_timestamp_ticks[63:32]``
+     - Executed timestamp high word, or zero for non-executed results
+   * - ``0x118``
+     - ``completion_status``
+     - Completion status enum value
+   * - ``0x11c``
+     - ``completion_detail``
+     - Status-specific detail word; currently zero
+   * - ``0x120``
+     - ``completion_ack``
+     - Write ``1`` to pop the pending completion
+
+``command_descriptor`` accepts twelve comma- or whitespace-separated 32-bit
+words. The words are the documented 48-byte command descriptor in little-endian
+register order:
+
+.. code-block:: text
+
+   version_size, command_target, timestamp_lo, timestamp_hi,
+   flags, sequence_id, arg0, arg1, arg2, arg3, reserved0, reserved1
+
+This text attribute is a first bring-up path over normal IIO sysfs attributes.
+It maps directly to the HDL descriptor push window and can be replaced by a
+binary or buffered submission path after board-level timing is proven.
+
+The device-tree binding and ZCU102 include fragment are:
+
+* ``kernel/dt-bindings/iio/adi,axi-timed-command-scheduler.yaml``
+* ``kernel/dts/zynqmp-zcu102-ad9081-tick-scheduler.dtsi``
+
+Testing
+-------
+
+Local simulated coverage includes:
+
+* Python register-level model tests for future GPIO execution, late drop, and
+  overflow.
+* Icarus Verilog simulation of ``hdl/sim/tb_axi_timed_command_scheduler.v``
+  when ``iverilog`` and ``vvp`` are available.
+* Structural checks for HDL, ADI integration, driver, binding, and hardware
+  test artifacts.
+* Out-of-tree kernel module compilation against the local kernel headers.
+
+The HDL simulation can be run directly with:
+
+.. code-block:: bash
+
+   iverilog -g2012 -Wall -o /tmp/tick_scheduler_tb.vvp \
+     hdl/sim/tb_axi_timed_command_scheduler.v \
+     hdl/library/axi_timed_command_scheduler/axi_timed_command_scheduler.v
+   vvp /tmp/tick_scheduler_tb.vvp
+
+On Ubuntu hosts without ``iverilog`` installed and without passwordless
+``sudo``, the repository helper can unpack the distro package into ``/tmp`` and
+export tool paths for the pytest harness:
+
+.. code-block:: bash
+
+   scripts/bootstrap_local_iverilog.sh
+   source /tmp/tick-local-iverilog/env.sh
+   pytest -q tests/test_hdl_simulation.py::test_axi_timed_command_scheduler_verilog_simulation -rs
+
+The final evidence runner captures the local structure and executable
+simulation gate under ``local-hdl/local-hdl-checks.log`` and records
+``local-hdl/summary.txt`` with ``commit=``, ``iverilog_version=``, and
+``vvp_version=`` provenance. Validate that portion directly with:
+
+.. code-block:: bash
+
+   scripts/verify_tick_evidence.py local-hdl /path/to/final-evidence/local-hdl
+
+Hardware tests live in ``hardware_tests/`` and require a board URI:
+
+.. code-block:: bash
+
+   TICK_IIO_URI=ip:zcu102-hostname pytest hardware_tests
+
+The hardware tests verify IIO visibility and expected attributes. Timing
+accuracy still requires board-specific GPIO wiring plus scope or logic-analyzer
+evidence, as described in the verification plan.
+Validate a captured hardware evidence directory with:
+
+.. code-block:: bash
+
+   scripts/verify_tick_evidence.py hardware /path/to/hardware-evidence

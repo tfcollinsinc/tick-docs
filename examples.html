@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="This project includes several executable Python scripts that demonstrate how to use the tick package for high-level scheduling and register-level simulation." name="description" />
+
+    <title>Examples &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Repeating Tasks" href="repeating-tasks.html" />
+    <link rel="prev" title="HDL Model Simulation" href="hdl-model-simulation.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".rst">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">Examples</a><ul>
+<li><a class="reference internal" href="#running-the-examples">Running the Examples</a></li>
+<li><a class="reference internal" href="#basic-scheduler">Basic Scheduler</a></li>
+<li><a class="reference internal" href="#hdl-model-simulation">HDL Model Simulation</a></li>
+<li><a class="reference internal" href="#hdl-simulation-waveform">HDL Simulation Waveform</a></li>
+<li><a class="reference internal" href="#hardware-interaction">Hardware Interaction</a></li>
+<li><a class="reference internal" href="#ad9081-nco-hopping-poc">AD9081 NCO Hopping PoC</a></li>
+<li><a class="reference internal" href="#ad9081-ffh-end-to-end-demo">AD9081 FFH End-to-End Demo</a></li>
+<li><a class="reference internal" href="#timing-characterization-on-real-hardware">Timing Characterization on Real Hardware</a></li>
+<li><a class="reference internal" href="#timed-spi-transaction">Timed SPI Transaction</a></li>
+<li><a class="reference internal" href="#recording-an-existing-driver-s-spi-sequence">Recording an Existing Driver’s SPI Sequence</a></li>
+<li><a class="reference internal" href="#timed-data-capture">Timed Data Capture</a></li>
+<li><a class="reference internal" href="#timed-command-families">Timed Command Families</a></li>
+<li><a class="reference internal" href="#late-policy-and-error-handling">Late Policy and Error Handling</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-spi-transaction.html">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="examples">
+<h1>Examples<a class="headerlink" href="#examples" title="Link to this heading"></a></h1>
+<p>This project includes several executable Python scripts that demonstrate how to
+use the <code class="docutils literal notranslate"><span class="pre">tick</span></code> package for high-level scheduling and register-level simulation.</p>
+<p>The catalogue below runs roughly simulation-first: <code class="docutils literal notranslate"><span class="pre">basic_scheduler</span></code>,
+<code class="docutils literal notranslate"><span class="pre">hdl_model_sim</span></code>, <code class="docutils literal notranslate"><span class="pre">hdl_sim_waveform</span></code>, and <code class="docutils literal notranslate"><span class="pre">all_target_families</span></code>
+need no hardware at all; <code class="docutils literal notranslate"><span class="pre">hardware_iio</span></code> onwards need a booted Tick
+target (<code class="docutils literal notranslate"><span class="pre">TICK_IIO_URI</span></code>); the AD9081 FFH and RF-verified examples
+additionally need the rig prerequisites in the
+<a class="reference internal" href="mini2-hardware-runbook.html"><span class="doc">mini2 Hardware Runbook</span></a>. The timing-characterization and FFH
+examples each have a dedicated full walkthrough page with plots from a
+real run: <a class="reference internal" href="example-timebase-calibration.html"><span class="doc">Timebase Calibration on Real Hardware</span></a>,
+<a class="reference internal" href="example-timed-gpio-staircase.html"><span class="doc">Timed GPIO Staircase on Real Hardware</span></a>, and <a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a>.</p>
+<section id="running-the-examples">
+<h2>Running the Examples<a class="headerlink" href="#running-the-examples" title="Link to this heading"></a></h2>
+<p>All examples can be run from the root of the repository. Ensure your
+<code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> includes the <code class="docutils literal notranslate"><span class="pre">src</span></code> directory:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="nv">$PYTHONPATH</span>:<span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span>/src
+python3<span class="w"> </span>examples/basic_scheduler.py
+</pre></div>
+</div>
+</section>
+<section id="basic-scheduler">
+<h2>Basic Scheduler<a class="headerlink" href="#basic-scheduler" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">examples/basic_scheduler.py</span></code> script demonstrates the core lifecycle of
+submitting a timed command to the high-level <code class="docutils literal notranslate"><span class="pre">Scheduler</span></code> class.</p>
+<p><strong>Key concepts demonstrated:</strong>
+* Initializing a scheduler with frequency and queue depth.
+* Setting the initial device time.
+* Creating a <code class="docutils literal notranslate"><span class="pre">CommandDescriptor</span></code> with target IDs and arguments.
+* Advancing time and retrieving completion records.</p>
+</section>
+<section id="hdl-model-simulation">
+<h2>HDL Model Simulation<a class="headerlink" href="#hdl-model-simulation" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">examples/hdl_model_sim.py</span></code> script demonstrates the register-level Python
+model, which closely mirrors the behavior of the AXI-Lite Verilog IP.</p>
+<p><strong>Key concepts demonstrated:</strong>
+* Initializing the <code class="docutils literal notranslate"><span class="pre">AxiTimedCommandSchedulerModel</span></code>.
+* Simulating a PPS (Pulse-Per-Second) edge to establish a time epoch.
+* Pushing commands via the simulated register interface.
+* Observing hardware-side side effects (e.g., changes to <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code>).
+* Managing completion records and acknowledging interrupts.</p>
+</section>
+<section id="hdl-simulation-waveform">
+<h2>HDL Simulation Waveform<a class="headerlink" href="#hdl-simulation-waveform" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/hdl_sim_waveform.py</span></code> runs a mixed-family command sequence through
+the register-level model and renders a stacked-track timeline PNG — the same
+shape you would get from opening a VCD in GTKWave. Tracks include
+<code class="docutils literal notranslate"><span class="pre">gpio_out[3:0]</span></code>, two <code class="docutils literal notranslate"><span class="pre">marker_out</span></code> bits, two <code class="docutils literal notranslate"><span class="pre">stream_gate_en</span></code> bits,
+<code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code>, <code class="docutils literal notranslate"><span class="pre">tdd_start_o</span></code>, and <code class="docutils literal notranslate"><span class="pre">command_irq</span></code>; vertical dashed
+annotations mark each scheduled descriptor timestamp.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/hdl_sim_waveform.py<span class="w"> </span>--out<span class="w"> </span>/tmp/tick-hdl-waveform.png
+</pre></div>
+</div>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--show-events</span></code> to also print the marker / TDD event lists for cross-
+checking, and <code class="docutils literal notranslate"><span class="pre">--tick-hz</span></code> to retime the X axis for a non-default IP build
+(e.g. 100 MHz on the PlutoSDR bitstream).</p>
+<p>A captured run looks like this (default demo plan, ten commands at
+250 MHz) — the page automatically swaps in a dark-mode variant when
+the cosmic theme toggle is set or the browser prefers dark:</p>
+<a class="only-light reference internal image-reference" href="_images/hdl-sim-waveform.png"><img alt="Multi-track HDL waveform of a Tick mixed-family command sequence" class="align-center only-light" src="_images/hdl-sim-waveform.png" style="width: 100%;" />
+</a>
+<a class="only-dark reference internal image-reference" href="_images/hdl-sim-waveform-dark.png"><img alt="Multi-track HDL waveform of a Tick mixed-family command sequence (dark)" class="align-center only-dark" src="_images/hdl-sim-waveform-dark.png" style="width: 100%;" />
+</a>
+</section>
+<section id="hardware-interaction">
+<h2>Hardware Interaction<a class="headerlink" href="#hardware-interaction" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">examples/hardware_iio.py</span></code> script demonstrates how to interact with the
+actual physical hardware on a ZCU102 via the Linux IIO driver. It uses the
+native Python <code class="docutils literal notranslate"><span class="pre">iio</span></code> module (pylibiio) — install with
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pylibiio</span></code> (the wheel ships the <code class="docutils literal notranslate"><span class="pre">iio</span></code> binding for libiio).</p>
+<p><strong>Prerequisites:</strong>
+1. ZCU102 programmed with the Tick bitstream.
+2. Tick IIO driver loaded on the target.
+3. Network connectivity between the host and the ZCU102.
+4. <code class="docutils literal notranslate"><span class="pre">pylibiio</span></code> installed locally (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pylibiio</span></code> or <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'.[hardware]'</span></code>).</p>
+<p><strong>Running the hardware example:</strong></p>
+<p>Set the <code class="docutils literal notranslate"><span class="pre">TICK_IIO_URI</span></code> environment variable to point to your ZCU102’s IP address:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:192.168.1.10
+python3<span class="w"> </span>examples/hardware_iio.py
+</pre></div>
+</div>
+<p><strong>Key concepts demonstrated:</strong>
+* Connecting to a remote IIO device.
+* Reading real hardware parameters (tick frequency, current time).
+* Packing a <code class="docutils literal notranslate"><span class="pre">CommandDescriptor</span></code> and formatting it for the IIO driver.
+* Submitting commands and polling for hardware-emitted completion records.
+* Acknowledging completions to clear the hardware FIFO.</p>
+</section>
+<section id="ad9081-nco-hopping-poc">
+<h2>AD9081 NCO Hopping PoC<a class="headerlink" href="#ad9081-nco-hopping-poc" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_poc.py</span></code> script schedules a burst of timed
+<code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> commands whose low bits are intended to drive the AD9081 NCO
+profile-select inputs, producing hard-timed frequency hops without
+software in the timing-critical path. See <a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> for the
+architecture, sequence diagram, and hardware wiring requirement.</p>
+<p><strong>Running the PoC:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span>python3<span class="w"> </span>examples/ad9081_nco_hop_poc.py
+</pre></div>
+</div>
+<p><strong>Visualizing hops as an FFT waterfall:</strong></p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/ad9081_nco_hop_waterfall.py</span></code> runs (or simulates) the same
+hop sequence and renders a short-time-FFT waterfall PNG of the AD9081
+output, so the converter’s tone is visible stepping at each scheduled
+hop tick. See <a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a> for the wiring requirement and a
+sample output summary.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># No hardware required — synthesize a four-tone phase-continuous hop.</span>
+python3<span class="w"> </span>examples/ad9081_nco_hop_waterfall.py<span class="w"> </span>--simulate<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-nco-waterfall-sim.png
+
+<span class="c1"># Live capture from the AD9081 RX via pylibiio.</span>
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span><span class="nv">TICK_TARGET_PASSWORD</span><span class="o">=</span>&lt;password&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/ad9081_nco_hop_waterfall.py<span class="w"> </span>--hardware<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-nco-waterfall.png
+</pre></div>
+</div>
+</section>
+<section id="ad9081-ffh-end-to-end-demo">
+<h2>AD9081 FFH End-to-End Demo<a class="headerlink" href="#ad9081-ffh-end-to-end-demo" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/ad9081_ffh_hop_demo.py</span></code> chains the full pin-driven
+frequency-hop story against a provisioned board: it configures the
+AD9081 for GPIO-driven FFH over SSH, submits a timed index+strobe hop
+plan, captures an RX buffer across the hop window, and verifies three
+ways — completion records, EMIO GPIO readback, and RF tone-sequence
+detection — before disabling FFH mode again. All hop logic comes from
+the shared <code class="xref py py-mod docutils literal notranslate"><span class="pre">tick.ffh</span></code> module.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span><span class="nv">TICK_AD9081_SSH</span><span class="o">=</span>root@&lt;target&gt;<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_NCO_GPIOS</span><span class="o">=</span><span class="m">142</span>,143,144,145<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/ad9081_ffh_hop_demo.py
+</pre></div>
+</div>
+<p>For the fully-deployed one-command flow — labgrid provisioning through
+the lab coordinator, kernel module deploy, the complete hardware pytest
+suite, then this demo with its waterfall PNG kept as evidence — use the
+wrapper:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">ADI_HDL_EVIDENCE_DIR</span><span class="o">=</span>/path/to/adi-evidence<span class="w"> </span><span class="se">\</span>
+<span class="nv">TICK_LG_BASE_IMAGE</span><span class="o">=</span>/srv/lab-images/zcu102-tick.img<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>examples/run_ad9081_ffh_e2e.sh<span class="w"> </span>&lt;zcu102-host&gt;<span class="w"> </span>root
+</pre></div>
+</div>
+<p>Rig prerequisites (TX→RX SMA loopback, EMIO readback lines, host-side
+numpy/pylibiio) are documented in the mini2 hardware runbook.</p>
+</section>
+<section id="timing-characterization-on-real-hardware">
+<h2>Timing Characterization on Real Hardware<a class="headerlink" href="#timing-characterization-on-real-hardware" title="Link to this heading"></a></h2>
+<p>Two examples measure the scheduler’s timing behaviour on a live target
+and render the measurements as plots (each with a dark-theme variant);
+both self-verify and exit nonzero on failure, and both have hardware
+tests asserting the same measurement on every labgrid evidence run.</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/timebase_calibration_plot.py</span></code> samples
+<code class="docutils literal notranslate"><span class="pre">current_time_ticks</span></code> against the host monotonic clock and
+least-squares fits the <em>real</em> tick rate — the regression guard for
+timebase-parameter lies (the AD9081/ZCU102 integration once claimed
+250 MHz while counting at 100 MHz). See
+<a class="reference internal" href="example-timebase-calibration.html"><span class="doc">Timebase Calibration on Real Hardware</span></a> for the full walkthrough with a
+captured run.</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/timed_gpio_staircase_plot.py</span></code> schedules a burst of timed
+<code class="docutils literal notranslate"><span class="pre">GPIO_WRITE</span></code> steps, collects completions live, and checks the
+wall-clock arrival span against the tick schedule — catching what
+zero-skew completion records cannot. See
+<a class="reference internal" href="example-timed-gpio-staircase.html"><span class="doc">Timed GPIO Staircase on Real Hardware</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/scheduling_horizon_plot.py</span></code> measures the per-descriptor
+submission latency and sweeps a command’s lead time from
+comfortably-future into the past, plotting execution skew coloured by
+late-policy outcome — the measured scheduling horizon. See
+<a class="reference internal" href="example-scheduling-horizon.html"><span class="doc">Scheduling Horizon and Late Policies on Real Hardware</span></a>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timebase_calibration_plot.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-timebase-calibration.png
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span>python3<span class="w"> </span>examples/timed_gpio_staircase_plot.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-gpio-staircase.png
+<span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span>python3<span class="w"> </span>examples/scheduling_horizon_plot.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out<span class="w"> </span>/tmp/tick-scheduling-horizon.png
+</pre></div>
+</div>
+</section>
+<section id="timed-spi-transaction">
+<h2>Timed SPI Transaction<a class="headerlink" href="#timed-spi-transaction" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/timed_spi_transaction.py</span></code> schedules a mode-0, MSB-first
+<code class="docutils literal notranslate"><span class="pre">SPI_TRANSFER</span></code> through the register-level model and prints the verified launch
+tick plus the selected CS, transmit word, transfer width, and SCLK half-period.
+It needs no FPGA image or attached board.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/timed_spi_transaction.py
+</pre></div>
+</div>
+<p>The completion proves the hard-timed launch; it does not mean that the final
+SCLK edge has occurred. Leave enough gap before the next SPI descriptor for the
+previous transaction to return CS and SCLK to idle. See
+<a class="reference internal" href="example-timed-spi-transaction.html"><span class="doc">Timed SPI Transaction</span></a> for the wire packing, timing calculation,
+repeat rule, and raw-descriptor form.</p>
+</section>
+<section id="recording-an-existing-driver-s-spi-sequence">
+<h2>Recording an Existing Driver’s SPI Sequence<a class="headerlink" href="#recording-an-existing-driver-s-spi-sequence" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/record_spi_sequence.py</span></code> wraps an existing driver’s raw transfer
+boundary, captures two successful writes, and schedules the captured sequence
+through the register-level model. It needs no FPGA image or attached board.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/record_spi_sequence.py
+</pre></div>
+</div>
+<p>The generated plan schedules each command only after the prior SPI transfer is
+wire-idle and requests one completion for the final transfer, avoiding the
+scheduler’s one-entry completion-window backpressure. See
+<a class="reference internal" href="example-recorded-spi-sequence.html"><span class="doc">Recording an Existing Driver’s SPI Sequence</span></a> for raw-transfer and register-write adapter
+patterns, hardware limits, and replay timing.</p>
+</section>
+<section id="timed-data-capture">
+<h2>Timed Data Capture<a class="headerlink" href="#timed-data-capture" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/timed_capture_burst.py</span></code> releases an armed RX capture at a
+scheduled tick, so the first sample of the buffer corresponds to an
+instant chosen in advance. The host creates the buffer through libiio —
+which parks the ADI <code class="docutils literal notranslate"><span class="pre">data_offload</span></code> block in its sync state — and a
+scheduled <code class="docutils literal notranslate"><span class="pre">CAPTURE_ARM</span></code> descriptor then pulses the gate wired to
+<code class="docutils literal notranslate"><span class="pre">sync_ext</span></code> to release it.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">TICK_IIO_URI</span><span class="o">=</span>ip:&lt;target&gt;<span class="w"> </span><span class="nv">TICK_AD9081_SSH</span><span class="o">=</span>root@&lt;target&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3<span class="w"> </span>examples/timed_capture_burst.py<span class="w"> </span>--out<span class="w"> </span>/tmp/tick-timed-capture.png
+</pre></div>
+</div>
+<p>Two prerequisites are easy to miss and both fail confusingly: the Tick
+bitstream must be <strong>boot-resident</strong> (a runtime PL reprogram tears down
+JESD204 and RX DMA then delivers nothing), and the offload’s
+<code class="docutils literal notranslate"><span class="pre">sync_config</span></code> must be moved off its <code class="docutils literal notranslate"><span class="pre">AUTOMATIC</span></code> reset default. See
+<a class="reference internal" href="example-timed-capture.html"><span class="doc">Timed Data Capture and Transmission</span></a> for the full walkthrough, the in-band
+timestamp header layout, and why the gate is a one-shot pulse rather
+than a latched level.</p>
+</section>
+<section id="timed-command-families">
+<h2>Timed Command Families<a class="headerlink" href="#timed-command-families" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/all_target_families.py</span></code> walks the register-level Python
+model through one section per supported target family — no hardware
+required. Run it with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>examples/all_target_families.py
+</pre></div>
+</div>
+<p>What each section demonstrates:</p>
+<p><strong>GPIO_WRITE</strong> — atomic mask/value update on <code class="docutils literal notranslate"><span class="pre">gpio_out</span></code>. Schedules
+four 4-bit updates 100 ticks apart and prints the resulting
+<code class="docutils literal notranslate"><span class="pre">gpio_out</span></code> after each one fires. This is the family the AD9081
+NCO-hop PoC (<a class="reference internal" href="nco-hop-poc.html"><span class="doc">AD9081 NCO Hopping via Timed GPIO (PoC)</span></a>) uses on the low four bits.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">model</span><span class="o">.</span><span class="n">push_gpio</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="mh">0xF</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mh">0x1</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>MARKER_PULSE</strong> — single-cycle (or width-N) pulse on a chosen
+<code class="docutils literal notranslate"><span class="pre">marker_out</span></code> line. Schedules pulses on lines 0, 2, and 5 (the last
+one 5 ticks wide), then prints <code class="docutils literal notranslate"><span class="pre">marker_pulses</span></code> — the recorded list
+of pulses with their <code class="docutils literal notranslate"><span class="pre">executed_at_tick</span></code>. Useful for scope triggers
+and cross-board sync.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">model</span><span class="o">.</span><span class="n">push_marker</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">marker_id</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">push_marker</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">22</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span> <span class="o">+</span> <span class="mi">100</span><span class="p">,</span> <span class="n">marker_id</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">width_ticks</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>STREAM_GATE</strong> — latched enable level on a chosen <code class="docutils literal notranslate"><span class="pre">stream_gate_en</span></code>
+line. Opens gate 0, opens gate 1, then closes gate 0; the printed
+<code class="docutils literal notranslate"><span class="pre">stream_gate_en</span></code> value walks <code class="docutils literal notranslate"><span class="pre">0b00000000</span> <span class="pre">→</span> <span class="pre">0b00000001</span> <span class="pre">→</span>
+<span class="pre">0b00000011</span> <span class="pre">→</span> <span class="pre">0b00000010</span></code> over time. This is how an AXI-Stream RX/TX
+flow gets tick-accurate start/stop without software in the loop.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">model</span><span class="o">.</span><span class="n">push_stream_gate</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>       <span class="n">gate_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">enable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">push_stream_gate</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span> <span class="o">+</span> <span class="mi">200</span><span class="p">,</span> <span class="n">gate_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">enable</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><strong>AXI_TDD</strong> — single-cycle sync (and optional start) pulse for an
+<code class="docutils literal notranslate"><span class="pre">axi_tdd</span></code> instance. Schedules a plain <code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span></code> on instance 0
+and a <code class="docutils literal notranslate"><span class="pre">tdd_sync_o</span> <span class="pre">+</span> <span class="pre">tdd_start_o</span></code> combo on instance 1. The recorded
+events list shows the <code class="docutils literal notranslate"><span class="pre">executed_at_tick</span></code> and the <code class="docutils literal notranslate"><span class="pre">start</span></code> flag.
+This is the family that aligns AD9081 TX framing to the Tick
+device-time epoch.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">model</span><span class="o">.</span><span class="n">push_tdd_sync</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>      <span class="n">instance</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">push_tdd_sync</span><span class="p">(</span><span class="n">sequence_id</span><span class="o">=</span><span class="mi">41</span><span class="p">,</span> <span class="n">timestamp</span><span class="o">=</span><span class="n">t</span> <span class="o">+</span> <span class="mi">50</span><span class="p">,</span> <span class="n">instance</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Each section closes by draining the one-entry completion window and
+printing the <code class="docutils literal notranslate"><span class="pre">executed_at</span></code> tick — useful for verifying that
+descriptors fired on the exact tick their timestamp came due.</p>
+</section>
+<section id="late-policy-and-error-handling">
+<h2>Late Policy and Error Handling<a class="headerlink" href="#late-policy-and-error-handling" title="Link to this heading"></a></h2>
+<p>For more advanced scenarios involving late commands and overflow detection,
+refer to the unit tests in the <code class="docutils literal notranslate"><span class="pre">tests/</span></code> directory, which exercise the
+scheduler’s edge cases extensively.</p>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="hdl-model-simulation.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">HDL Model Simulation</a>
+    <a href="repeating-tasks.html" title="Next document (Alt+Shift+RightArrow)" class="next">Repeating Tasks</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

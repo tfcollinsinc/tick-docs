@@ -1,0 +1,477 @@
+Build, Deploy, and Test Workflow
+================================
+
+This page describes the full workflow for going from a clean checkout to a
+hardware-validated final evidence root, using ``nemo.local`` for Vivado
+synthesis and labgrid place ``mini2`` on coordinator ``10.0.0.41:20408`` to
+drive the ZCU102 AD9081-FMCA-EBZ board.
+
+Two deployment variants are documented:
+
+#. **Spec USBSDWire path** (this page): the provisioning script writes a
+   per-run SD card image via ``USBSDWireDriver`` and powers the board, baking
+   the per-run bitstream and DT into the image.
+#. **Kuiper runtime-overlay path** (:doc:`mini2-hardware-runbook`): a
+   pre-baked Kuiper SD image stays on the board; the bitstream and DT
+   overlay are deployed at runtime via ``/sys/class/fpga_manager`` and
+   configfs after Linux boots. This is the variant validated against the
+   real ZCU102+AD9081 on ``mini2``.
+
+See also:
+
+* :doc:`architecture-proposal` — high-level architecture
+* :doc:`command-interface` — descriptor/flag/target wire contract
+* :doc:`verification-plan` — what evidence each stage must capture
+* :doc:`kernel-hdl-prototype` — RTL/driver implementation details
+* :doc:`mini2-hardware-runbook` — concrete lab-validated deployment runbook
+
+Pipeline overview
+-----------------
+
+.. raw:: html
+   :file: _static/images/build-deploy-test-workflow.svg
+
+The one-shot wrapper ``scripts/run_tick_final_evidence.sh --remote-synth``
+chains every stage above and finishes with the ``complete`` verifier.
+
+Stage 1 — Local model + RTL sim
+-------------------------------
+
+Run the Python descriptor/scheduler/HDL-model tests and the iverilog testbench
+locally. This is the fastest gate and catches descriptor/RTL drift before any
+synthesis or hardware step.
+
+.. code-block:: bash
+
+   python -m pytest -q
+   EVIDENCE_DIR=/tmp/tick-local-hdl scripts/run_local_hdl_checks.sh
+   scripts/verify_tick_evidence.py local-hdl /tmp/tick-local-hdl
+
+If ``iverilog``/``vvp`` are not installed system-wide, bootstrap a local copy
+first:
+
+.. code-block:: bash
+
+   scripts/bootstrap_local_iverilog.sh
+   source /tmp/tick-local-iverilog/env.sh
+
+The evidence directory will contain ``summary.txt`` (with the Tick commit,
+``iverilog_version``, ``vvp_version``) and ``local-hdl-checks.log``.
+
+Stage 2 — Remote synthesis on ``nemo.local``
+--------------------------------------------
+
+Vivado 2025.1 with ZCU102 part support is heavy and is usually only installed
+on dedicated synthesis hosts. The wrapper at
+``scripts/build_adi_hdl_tick_remote.sh`` rsyncs the local Tick
+repo and local ADI HDL checkout to the remote host, runs
+``scripts/build_adi_hdl_tick.sh`` there with Vivado on the path, and
+rsyncs the evidence directory back. The wrapper finishes by running the
+``adi-hdl`` evidence verifier locally so the result is interchangeable with
+locally-produced evidence.
+
+.. code-block:: bash
+
+   scripts/build_adi_hdl_tick_remote.sh \
+     --adi-hdl-checkout ~/src/adi-hdl \
+     --evidence-dir /tmp/tick-adi-hdl-evidence
+
+Defaults that can be overridden through environment variables:
+
+============================ ====================================================
+``TICK_REMOTE_BUILD_HOST``   default ``nemo.local``
+``TICK_REMOTE_USER``         default unset (use ``ssh`` defaults)
+``TICK_REMOTE_VIVADO_ENV``   default ``/tools/Xilinx/2025.1/Vivado/settings64.sh``
+``TICK_REMOTE_BUILD_ROOT``   default ``tick-builds`` (relative to remote home)
+============================ ====================================================
+
+Trailing positional arguments are forwarded to the inner
+``build_adi_hdl_tick.sh`` (after the ADI HDL checkout path), e.g.
+``ADI_IGNORE_VERSION_CHECK=1``. The wrapper supports ``--plan`` for a
+dry-run-style flow that captures the planned Vivado command without running it,
+matching the ``adi-hdl-plan`` CI job in ``.github/workflows/ci.yml``.
+
+The wrapper appends ``remote_host``, ``remote_run_id``, ``remote_build_root``,
+and ``remote_vivado_env`` to ``summary.txt`` so the evidence directory makes
+its provenance explicit.
+
+.. _building-a-different-adi-release:
+
+Building a different ADI release
+--------------------------------
+
+The pinned configuration is ADI ``hdl_2026_r1`` built with Vivado 2025.1, and
+that is what the defaults and the evidence verifier enforce. To build a
+different release — the previous one was ``hdl_2023_r2`` on Vivado 2023.2 —
+select it explicitly:
+
+============================================ ================================
+``TICK_ADI_HDL_BRANCH``                      default ``hdl_2026_r1``
+``TICK_REQUIRED_VIVADO_VERSION``             default ``2025.1``
+``TICK_EXPECT_ADI_HDL_BRANCH`` (verifier)    default ``hdl_2026_r1``
+============================================ ================================
+
+Set the branch and the tool version together — ADI pins a tool version per
+release, so changing one alone produces a combination ADI does not support. The
+overrides move the pins; they do not disable the checks. A checkout left on the
+wrong branch still fails, and the verifier still refuses evidence whose recorded
+branch it was not told to expect, so a build of another release cannot be
+mistaken for evidence for the pinned one.
+
+The two build hosts carry different releases *and* different install layouts:
+
+.. code-block:: bash
+
+   # nemo.local (2025.1, the pinned configuration)
+   /tools/Xilinx/2025.1/Vivado/settings64.sh
+   # hdl-dev-2.local (2023.2, the previous release)
+   /opt/Xilinx/Vivado/2023.2/settings64.sh
+
+So a ``hdl_2023_r2`` build looks like:
+
+.. code-block:: bash
+
+   TICK_REMOTE_BUILD_HOST=hdl-dev-2.local \
+   TICK_REMOTE_VIVADO_ENV=/opt/Xilinx/Vivado/2023.2/settings64.sh \
+   TICK_ADI_HDL_BRANCH=hdl_2023_r2 \
+   TICK_REQUIRED_VIVADO_VERSION=2023.2 \
+     scripts/build_adi_hdl_tick_remote.sh \
+       --adi-hdl-checkout ~/dev/adi-hdl-tick/hdl \
+       --evidence-dir /tmp/tick-adi-hdl-2023r2-evidence
+
+Use a real clone, not a ``git worktree``: a worktree's ``.git`` is a file
+pointing outside the tree, so the checkout's ``git rev-parse`` provenance check
+fails once the directory has been rsynced to the build host.
+
+For the matching kernel, ``prepare_adi_linux_kernel_tree.py`` takes
+``--expect-kernel-version`` and ``--expect-commit`` alongside
+``--localversion`` / ``--expect-kernelrelease``. ADI ``2026_R1`` is Linux
+6.12.0; the previous ``2023_r2_p1`` was 6.1.70.
+
+.. _adi-release-migration-notes:
+
+Migration notes: 2023_r2 to 2026_r1
+-----------------------------------
+
+The Tick RTL, the BD fragments, and the driver needed **no changes**. The
+``sync_ext`` wiring is identical between the two releases (same pin, same
+``ad_connect GND`` under ``!TDD_SUPPORT``, same ``SYNC_EXT_ADD_INTERNAL_CDC``),
+``data_offload_fsm.v`` is line-for-line identical for all ``sync_external``
+handling, and ``system_top.v`` / ``system_project.tcl`` are unchanged in the
+ZCU102 project — so the arm-release pulse-width floor and the tagger splice both
+still hold.
+
+Timing on ``hdl_2026_r1`` / 2025.1 is met with less margin than on
+``hdl_2023_r2`` / 2023.2. Worst negative slack is ``+0.134 ns`` (was
+``+0.253 ns``) and worst hold slack ``+0.010 ns`` (was ``+0.015 ns``), both with
+zero failing endpoints. The Tick tagger's worst setup path is essentially
+unchanged: ``+0.549 ns`` into
+``tick_rx_tagger/inst/g_tagger.header_beat_reg[0]/D``, against ``+0.587 ns``
+recorded for the 2023.2 build. The design's worst hold path is in ADI's own
+``tx_mxfe_tpl_core/dac_tpl_core`` register map, tied at ``+0.010 ns`` by a Tick
+scheduler path (``q_arg1_reg[3][20]`` to ``q_arg1_reg[4][20]``), so the thin
+hold margin is a property of the whole design rather than a Tick regression.
+
+.. _hdl-2026r1-cache-coherency:
+
+hdl_2026_r1 coherent-DMA topology: reverted for zcu102 builds
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``hdl_2026_r1`` builds ZCU102 projects with ``CACHE_COHERENCY`` enabled
+(``projects/common/zcu102/zcu102_system_bd.tcl``): the AD9081 RX/TX DMAs move
+from the HP1/HP2 PS ports to **HPC0/HPC1** with
+``axi_dmac CONFIG.CACHE_COHERENT=1`` (coherent, shareable AXI attributes), and
+ADI Linux ``2026_R1`` pairs that with ``dma-coherent`` on the DMA nodes in
+``zynqmp-zcu102-rev10-ad9081-default.dtsi``.
+
+On the Tick rig that topology **does not deliver data**: DMA transfers
+complete, handshakes flow, and every captured buffer reads back all zeros —
+which presented as the in-band capture-header regression (56/58, header magic
+``0x4b434954`` nowhere in the 1 MiB payload, scheduler provably correct).
+Seventeen RTL/BD/synthesis hypotheses were first eliminated by direct
+measurement (routed-netlist pin-by-pin checks, on-silicon control-path probes
+via ``REG_STREAM_TAG_STATUS[31:24]``, and a production-length 65,536-beat
+burst simulation of the Vivado 2025.1 out-of-context tagger netlist, which
+passes). The boot chain was then eliminated too — **six configurations all
+fail identically** (2026-07-31, mini2):
+
+* stock Kuiper FSBL x {original, ``dma-coherent``} devicetree,
+* XSA-matched FSBL (AFIFM0/1 configured, PM config granting SPI0/1)
+  x {original, ``dma-coherent``} devicetree,
+* the XSA-matched FSBL additionally enabling CCI-400 snoop/DVM from
+  ``psu_init`` at EL3, on S3 and on S0-S2 (the generated ``psu_init`` has an
+  **empty** COHERENCY section; TF-A only manages the APU cluster ports S3/S4;
+  Linux cannot even read ``0xFD6E****`` — bus error, secure-only).
+
+The BD address map is complete (both ``HPC0_DDR_LOW``/``HIGH`` segments
+assigned) and the DMA writes a valid DDR_LOW address. Wherever the coherent
+writes go, no CPU-visible configuration of this stack makes them land.
+
+**Resolution:** Tick builds zcu102 with the flag reverted —
+``scripts/prepare_adi_hdl.py`` pins ``set CACHE_COHERENCY false`` in
+``projects/common/zcu102/zcu102_system_bd.tcl`` (idempotent; no-op on
+releases without the flag). That restores the HP-port non-coherent topology
+every Tick hardware result was earned on; with it the ``hdl_2026_r1``
+bitstream passes the full hardware suite with the stock Kuiper boot files and
+the unmodified Tick devicetree. The coherent-mode findings above are the
+material for an ADI support case; ``scripts/build_zcu102_boot_pair.sh``
+reproduces the experimental boot artifacts (XSA-derived FSBL with the PM
+config and CCI patches, ``dma-coherent``-patched dtb) if that investigation
+is ever resumed.
+
+Two operational notes that survive the resolution. Once any ``refill()`` times
+out, the RX datapath stays wedged until a power cycle, so every experiment
+needs a reboot first and a standalone repro outside the suite will mislead
+you. And the tagger's CDC now carries ``ASYNC_REG`` attributes — added during
+the investigation; keep them.
+
+The ``2025.1`` toolchain needs one workaround, already applied in
+``build_adi_hdl_tick_remote.sh``: its ``settings64.sh`` sources
+``.settings64-Vitis.sh``, which expands ``$PYTHONPATH`` unguarded and therefore
+aborts under ``set -u``. Nounset is relaxed across the vendor source only.
+
+Stage 3 — ADI HDL evidence verification
+---------------------------------------
+
+After synthesis, validate the evidence directory:
+
+.. code-block:: bash
+
+   scripts/verify_tick_evidence.py adi-hdl /tmp/tick-adi-hdl-evidence
+
+This checks the Tick commit, ADI HDL commit, ADI HDL branch
+(``hdl_2026_r1``), project path
+(``projects/ad9081_fmca_ebz/zcu102``), bitstream artifact name
+(``ad9081_fmca_ebz_zcu102.bit``), and SHA-256. The verifier is invoked
+automatically at the end of the Stage 2 wrapper, but you can rerun it any
+time the evidence is suspect.
+
+Stage 4 — Labgrid-coordinated deploy on ``mini2``
+-------------------------------------------------
+
+The hardware test runner provisions the ZCU102 via labgrid before running any
+SSH/IIO calls when ``TICK_LG_PLACE`` is non-empty (default ``mini2``). It uses:
+
+* coordinator URL ``10.0.0.41:20408`` (override via ``TICK_LG_COORDINATOR``);
+* place ``mini2`` (override via ``TICK_LG_PLACE``; set to empty string to skip);
+* the place's ``USBSDWireDriver`` to swap the SD card to a freshly-prepared image;
+* the place's ``PowerDriver`` to power-cycle.
+
+The lab maintains a golden SD image template; per-run injection of the Tick
+bitstream into that image is delegated to a configurable hook command so the
+script stays lab-agnostic.
+
+.. mermaid::
+
+   sequenceDiagram
+       autonumber
+       actor Dev as developer
+       participant LG as labgrid-client
+       participant Coord as coordinator (10.0.0.41)
+       participant Exp as exporter (mini2)
+       participant Power as Vesync outlet
+       participant Mux as USB SD-Wire
+       participant ZCU as ZCU102 + AD9081
+
+       Dev->>LG: provision_mini2.py
+       LG->>Coord: acquire 'mini2'
+       Coord->>Exp: lock resources
+       LG->>Dev: hook: inject bitstream into base image
+       Dev-->>LG: per-run image SHA-256 recorded
+       LG->>Mux: switch SD to host
+       LG->>Exp: write-image (USBSDWire bootstrap)
+       Exp-->>LG: image flashed
+       LG->>Mux: switch SD to DUT
+       LG->>Power: power off
+       LG->>Power: power on
+       Power->>ZCU: cold boot
+       LG->>ZCU: poll SSH (TICK_LG_BOOT_TIMEOUT)
+       ZCU-->>LG: SSH accepted
+       LG-->>Dev: provisioned, target up
+       Dev->>ZCU: kernel module load + IIO probe + pytest
+       Dev->>LG: release 'mini2' (trap on EXIT)
+       LG->>Coord: release
+
+============================ ====================================================
+``TICK_LG_PLACE``            default ``mini2``; set to ``""`` to skip labgrid
+``TICK_LG_COORDINATOR``      default ``10.0.0.41:20408``
+``TICK_LG_BASE_IMAGE``       required when labgrid is on; path to golden SD image
+``TICK_LG_INJECT_CMD``       optional hook ``cmd <bitstream> <base-image> <out>``
+``TICK_LG_BOOT_TIMEOUT``     seconds to wait for SSH after power-on (default 180)
+``TICK_LG_SSH_PORT``         SSH port for the boot-wait probe (default 22)
+============================ ====================================================
+
+If ``TICK_LG_INJECT_CMD`` is unset, the base image is written as-is. The
+provisioning script writes its own provenance to the hardware evidence
+directory:
+
+* ``labgrid-acquire.log``
+* ``labgrid-image-inject.log``
+* ``labgrid-write.log``
+* ``labgrid-power.log``
+* ``labgrid-ssh-wait.log``
+* ``summary.txt`` rows: ``lg_place``, ``lg_coordinator``, ``lg_acquired_at``,
+  ``lg_base_image``, ``lg_bitstream_sha256``, ``lg_image_sha256``,
+  ``lg_provisioned_at``, ``lg_deploy_mode``, ``lg_plugins_commit``
+
+The evidence verifier requires all of these when ``lg_place`` is present and
+checks that ``lg_bitstream_sha256`` matches the ``bitstream_sha256`` recorded
+from the ADI HDL evidence — i.e. the bitstream that landed on the board is
+the same one that was synthesized.
+
+The upstream labgrid drivers are pinned. ``labgrid-plugins.lock`` at the repo
+root holds the exact ``tfcollins/labgrid-plugins`` commit the lab venv must
+install (``pipx inject labgrid "git+https://github.com/tfcollins/labgrid-plugins.git@<sha>"``).
+The provisioner records that commit as ``lg_plugins_commit`` in ``summary.txt``
+and ``verify_tick_evidence.py`` fails the run if it does not match the pin.
+
+Deploy modes
+~~~~~~~~~~~~
+
+``lg_deploy_mode`` in ``summary.txt`` declares how the bitstream reached the
+board, and the evidence verifier demands the artifacts that mode actually
+produces. Requiring SD-image hashes from a path that writes no SD image would
+only invite a fabricated hash.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Mode
+     - How the PL is programmed
+     - Extra evidence required
+   * - ``overlay``
+     - runtime ``fpga_manager`` write against the pre-baked Kuiper image
+     - none beyond the common labgrid logs
+   * - ``boot-resident``
+     - BOOT.BIN built around the bitstream, programmed by the bootloader
+     - ``lg_bootbin_sha256``, ``labgrid-bootbin.log``
+   * - ``reflash``
+     - per-run SD image written over USBSDWire
+     - ``lg_image_sha256``, inject + write logs
+
+``overlay`` is the fast default and is fine for every test that only touches
+registers and GPIO. The **timed-capture tests require ``boot-resident``**: a
+runtime PL reprogram tears down JESD204 and the multi-device jesd204 state
+machine does not restart from a partial ``ad9081`` rebind, after which RX DMA
+delivers nothing and ``refill()`` times out. Set
+``TICK_MINI2_BOOT_RESIDENT=1`` and the runner builds BOOT.BIN with ``bootgen``
+(``TICK_BOOTGEN`` overrides the path), records its hash, and reboots into it.
+
+In every mode ``lg_bitstream_sha256`` must match the ``bitstream_sha256``
+recorded from the ADI HDL evidence, and ``lg_plugins_commit`` must match
+``labgrid-plugins.lock``.
+
+Which runner
+~~~~~~~~~~~~
+
+``scripts/run_mini2_hardware_tests.sh`` is the supported runner: it drives the
+labgrid place, deploys, runs the suite, and verifies its own evidence.
+``hardware_tests/run_zcu102_hardware_tests.sh`` remains for the per-run
+SD-reflash path but prints a deprecation banner; it has never been validated end
+to end against labgrid-client 25. ``scripts/run_tick_final_evidence.sh`` selects
+between them with ``TICK_HW_RUNNER`` (``mini2`` by default).
+
+Stage 5 — Hardware smoke tests
+------------------------------
+
+After provisioning, the runner builds (or copies) the kernel module, loads it
+on the target, captures IIO discovery output, runs the 38 hardware pytest
+cases, and verifies the resulting evidence:
+
+.. code-block:: bash
+
+   ADI_HDL_EVIDENCE_DIR=/tmp/tick-adi-hdl-evidence \
+   TICK_LG_BASE_IMAGE=/srv/lab-images/zcu102-tick.img \
+     hardware_tests/run_zcu102_hardware_tests.sh <target-host> root
+
+The legacy "already booted" path remains available — set ``TICK_LG_PLACE=""``
+to skip the labgrid block and rely on a manually-programmed board.
+
+The AD9081 FFH tests in the suite need chip access and rig cabling; the
+runner exports working defaults and records them in ``summary.txt``
+(the evidence verifier rejects skipped tests, so these must hold on the
+labgrid path — see the mini2 runbook for the rig prerequisites):
+
+============================ ====================================================
+``TICK_AD9081_SSH``          chip register access; defaults to the pytest target
+``TICK_AD9081_RX_DEVICE``    debugfs SPI proxy device (default ``iio:device2``)
+``TICK_NCO_GPIO_CHIP``       gpiochip label for the hop-bus readback (default ``zynqmp_gpio``)
+``TICK_NCO_GPIOS``           EMIO hop-bus readback line offsets within that chip (default ``142,143,144,145``)
+``TICK_RF_LOOPBACK``         ``1`` (default) declares TX→RX loopback cabled;
+                             gates the RF capture test and a numpy/pylibiio
+                             host preflight
+``TICK_RF_RX_DEVICE``        RX capture device (default ``axi-ad9081-rx-hpc``)
+``TICK_RF_FS_HZ``            sample-rate fallback when ``sampling_frequency``
+                             is unreadable
+``TICK_FFH_DEMO``            ``1`` adds the end-to-end FFH demo stage after
+                             pytest (set by ``examples/run_ad9081_ffh_e2e.sh``);
+                             keeps ``tick-ffh-demo.log`` and the waterfall PNG
+                             in the evidence directory
+============================ ====================================================
+
+Stage 6 — Final verification
+----------------------------
+
+``scripts/run_tick_final_evidence.sh`` chains all of the above into a single
+command. Add ``--remote-synth`` to swap the local synth step for the
+remote-synth wrapper:
+
+.. code-block:: bash
+
+   TICK_LG_BASE_IMAGE=/srv/lab-images/zcu102-tick.img \
+     scripts/run_tick_final_evidence.sh --remote-synth \
+       --adi-hdl-checkout ~/src/adi-hdl \
+       --target-host <target-host> \
+       --evidence-root /tmp/tick-final-evidence
+
+The evidence root will contain three subdirectories (``local-hdl``,
+``adi-hdl``, ``hardware``) and the final ``verify_tick_evidence.py complete``
+step cross-checks that the Tick commit, ADI HDL commit, and bitstream SHA-256
+agree across all three.
+
+CI evidence when GitHub's artifact quota is full
+-------------------------------------------------
+
+GitHub meters Actions artifact storage per account, so other repositories can
+fill the quota and every ``actions/upload-artifact`` step in this repository
+then fails with ``Artifact storage quota has been hit``. The workflows treat
+that as a storage problem, not a test failure:
+
+* Jobs on the self-hosted ``nemo`` runner (``hardware.yml``,
+  ``tron-repeat-hil.yml``) mark each upload and cross-job download
+  ``continue-on-error`` and, when it fails, store or fetch the evidence through
+  ``scripts/ci_garage_artifacts.sh``. It wraps the homelab ``artifacts`` CLI
+  (Garage S3 store on ``10.0.0.19``, documented in the infra repo's
+  ``docs/artifacts.md``) and uses the key ``tick/<run_id>/<artifact-name>``, so
+  the bitstream hand-off from ``hdl-synth`` to ``hardware`` works either way.
+  The job summary lists the download URLs
+  (``https://artifacts.home.tfcollins.me/tick/<run_id>/...``); objects expire
+  after 120 days.
+* The ``adi-hdl-plan`` job in ``ci.yml`` runs on a GitHub-hosted runner, which
+  cannot reach the LAN store, so it prints the two small plan-evidence files
+  into the job summary instead.
+
+The fallback only hides the *storage* failure: a missing evidence directory or
+a failed Garage upload still fails the job.
+
+Troubleshooting
+---------------
+
+* **labgrid acquire fails with "place busy"** — another user holds the place.
+  Run ``labgrid-client -x 10.0.0.41:20408 -p mini2 show`` to see who.
+* **USBSDWire write times out** — check the SD-Wire is on host mode and the
+  writer (``dd``/``bmaptool`` depending on the exporter) is not blocked.
+  The captured ``labgrid-write.log`` shows the exact ``labgrid-client`` exit.
+* **SSH wait times out after power-on** — boot may have taken longer than
+  ``TICK_LG_BOOT_TIMEOUT`` (default 180s). Increase it, then re-check
+  ``labgrid-ssh-wait.log`` for the last error.
+* **``lg_image_sha256 unexpectedly equals raw bitstream sha256``** — the
+  injection hook produced an image identical to the bitstream alone. Confirm
+  ``TICK_LG_INJECT_CMD`` actually writes the bitstream into the base image
+  rather than overwriting it.
+* **``Tick commit mismatch between current checkout and ADI HDL evidence``** —
+  the synthesis evidence was produced from a different Tick commit. Rerun
+  Stage 2 with the current checkout.
+* **Remote synth wrapper times out** — Vivado on the build host may be stuck
+  on a license check or a missing ZCU102 part. SSH to the build root
+  (``${TICK_REMOTE_BUILD_ROOT}/<run-id>``) and inspect ``adi-hdl-build.log``.

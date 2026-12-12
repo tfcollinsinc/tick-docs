@@ -1,0 +1,150 @@
+# ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL
+
+This optional rig extends the validated ADRV9009-ZU11EG Tick target with an
+independent, network-controlled clock and pulse source. It keeps the normal
+`tron` image unchanged unless the build explicitly opts into the pulse input.
+
+For a start-to-finish equipment list, wiring checklist, build/deploy commands,
+example invocation, evidence inventory, and troubleshooting table, use
+[`examples/adrv9009zu11eg-synchrona/README.md`](https://github.com/tfcollins/tick/blob/main/examples/adrv9009zu11eg-synchrona/README.md).
+
+## What is proved
+
+`synchrona_tests/test_zu11eg_synchrona_iio.py` has three acceptance checks:
+
+1. Program a dedicated HMC7044 output through the SYNCHRONA IIO context and
+   require exact frequency readback.
+2. Require both ADRV9009 PHY devices to remain visible on the ZU11EG context
+   while that clock configuration is active.
+3. Arm Tick's next-PPS epoch, issue an HMC7044 `sysref_request`, and require
+   Tick to report both `pps_present=1` and `time_aligned=1` with its counter
+   reset near the requested epoch.
+
+The third check is closed-loop physical evidence: a successful result requires
+the generated pulse to cross the cable, level translator, PMOD input, FPGA
+routing, synchronizer, kernel driver, and network IIO path. The first two checks
+prove control-plane clock configuration and RF-stack coexistence. They do **not**
+replace a scope or frequency-counter capture when qualifying a new clock cable
+or output standard.
+
+## Pulse wiring and electrical contract
+
+Build the ADRV9009-ZU11EG bitstream with:
+
+```bash
+TICK_SYNCHRONA_PPS=1 \
+  scripts/build_adi_hdl_tick_adrv9009zu11eg.sh /path/to/adi-hdl
+```
+
+The opt-in TCL route is:
+
+```text
+AD-SYNCHRONA14-EBZ SYSREF-capable CMOS output
+  -> voltage translator, output side set to 1.8 V
+  -> ADRV2CRR-FMC PMOD0 D0
+  -> existing ZU11EG pin AW12 / LVCMOS18
+  -> existing EMIO gpio_i[12]
+  -> Tick pps_in
+```
+
+```{warning}
+Do not connect a 3.3 V SYNCHRONA CMOS output directly to PMOD0 D0. The
+ADRV2CRR-FMC constraint for this bank is **LVCMOS18**. Use a translator whose
+output is explicitly set to 1.8 V, verify common ground, and verify the idle
+level before connecting the board.
+```
+
+The normal build leaves `pps_in` tied low, preserving the hardware-validated
+baseline. `TICK_SYNCHRONA_PPS=1` is recorded in ADI HDL `summary.txt` as
+`synchrona_pps=1` so evidence cannot silently lose the distinction. In this
+variant, the generated top-level HDL also forces PMOD0 D0's IOBUF tri-state
+high. PS GPIO software can read `gpio_i[12]` but cannot drive the pin against
+the external translator.
+
+The selected SYNCHRONA HMC7044 output must be configured by its device tree as
+a SYSREF/pulse-capable channel. `sysref_request` is a momentary request for the
+device-tree-configured pulse sequence. The HMC7044 pulse-generator mode selects
+one, two, four, eight, or sixteen pulses, or continuous operation; it is not an
+arbitrary timestamped waveform generator. Merely writing the attribute is not
+considered a pass—the Tick epoch transition is the observer.
+
+Tick samples `pps_in` with a two-flop synchronizer clocked at 100 MHz. Qualify
+the translated pulse at the PMOD connector with a scope before connection and
+require a **minimum 30 ns high time** (three Tick clock periods). The HIL runner
+requires this measured/guaranteed value through `--pulse-high-ns` and rejects a
+shorter pulse. Pulse count alone is not a substitute for the high-time
+contract: several narrow asynchronous pulses can all miss the destination
+clock.
+
+## Clock hookup
+
+Choose a dedicated SYNCHRONA output whose electrical standard matches the
+receiver. The SYNCHRONA has LVPECL, LVDS, and CMOS-populated outputs; the output
+frequency must be an exact divisor supported by the active HMC7044 VCO. Pass the
+IIO channel ID (for example `altvoltage7`), not the enclosure's `CH<n>` label,
+to the runner.
+
+For a full external-clock qualification, cable the appropriate differential
+outputs into the ADRV2CRR-FMC clock-distribution topology and use the matching
+ADI Linux device tree. ADI's upstream multi-SoM primary clock-distribution DTS
+shows the supported pattern, including SYNCHRONA HMC7044 outputs feeding the
+carrier clock tree:
+
+<https://github.com/analogdevicesinc/linux/blob/main/arch/arm64/boot/dts/xilinx/zynqmp-adrv9009-zu11eg-revb-adrv2crr-fmc-revb-sync-fmcomms8-jesd204-fsm-multisom-primary-clockdist.dts>
+
+The official SYNCHRONA reference-design documentation describes its output
+standards, channel connector mapping, and IIO/GUI control surface:
+
+<https://github.com/analogdevicesinc/documentation/tree/main/docs/solutions/reference-designs/ad-synchrona14-ebz>
+
+Writing an IIO channel `frequency` only changes a divider supported by the
+currently active clock tree. For a complete 14-output reconfiguration, use the
+`tfcollins/synchrona-webui` solve/apply API. Stage the generated plan with
+`activate: "next_boot"` unless a disruptive live overlay change is explicitly
+intended, then reboot and wait for AD9545/HMC7044 lock before booting the DUT.
+The WebUI API does not replace IIO `sysref_request` for the runtime trigger.
+
+The upstream multi-SoM DTS above uses a different ownership model: the ZU11EG
+directly controls the external HMC7044 over SPI after the SYNCHRONA Raspberry Pi
+is disconnected with the board's EN jumper. Do not combine that direct-SPI mode
+with the standalone network-IIO topology used by this test runner.
+
+For shared automation, model the ZU11EG and SYNCHRONA as one exclusive fixture
+or labgrid place. Retuning a separately reservable clock box while another job
+owns the DUT can invalidate both tests.
+
+## Run and retain evidence
+
+First inspect the contexts and choose an output channel that is dedicated to
+this rig:
+
+```bash
+iio_attr -u ip:<synchrona> -d
+iio_attr -u ip:<synchrona> -c hmc7044
+```
+
+Then run:
+
+```bash
+scripts/run_zu11eg_synchrona_tests.sh \
+  --tick-uri ip:<tron-board> \
+  --synchrona-uri ip:<synchrona> \
+  --clock-channel altvoltage7 \
+  --clock-hz 10000000 \
+  --pulse-high-ns 50 \
+  --evidence-dir /tmp/tick-zu11eg-synchrona-evidence
+```
+
+The runner intentionally writes the requested frequency. Do not select a
+channel shared with unrelated equipment. It preserves:
+
+- repository commit and wiring contract in `summary.txt`;
+- both IIO device/attribute surfaces;
+- the selected clock-channel dump;
+- the qualified pulse high time;
+- pytest console log;
+- JUnit XML for all three HIL checks.
+
+The suite is separate from `hardware_tests/` because it requires a second IIO
+context and physical wiring. Baseline `mini2` or `tron` runs therefore do not
+turn missing SYNCHRONA equipment into skips or false passes.

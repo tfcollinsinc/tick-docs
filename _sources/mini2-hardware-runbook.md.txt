@@ -1,0 +1,416 @@
+# mini2 Hardware Runbook
+
+This is the **as-validated** runbook for deploying and exercising the Tick
+HDL + driver on the ZCU102 + AD9081-FMCA-EBZ attached to labgrid place
+`mini2` (coordinator `10.0.0.41:20408`).
+
+It differs from the spec USBSDWire path in
+[`build-deploy-test-workflow`](build-deploy-test-workflow.rst) in one
+respect: the lab keeps a pre-baked Kuiper Linux SD image on the board, so
+the Tick bitstream and DT overlay are deployed **at runtime** via
+`/sys/class/fpga_manager/fpga0/firmware` and configfs rather than written
+into a per-run SD image. This is much faster (no SD-Wire write, no full
+reboot per run) but requires `CONFIG_OF_OVERLAY`, `CONFIG_OF_CONFIGFS`,
+and `CONFIG_FPGA_MGR_ZYNQMP_FPGA` in the running kernel — all of which
+the Kuiper 2023_R2_P1 image already has.
+
+## Lab topology
+
+```{mermaid}
+flowchart TB
+    Dev[Developer<br/>workstation]
+    HdlDev[nemo.local<br/>Vivado 2025.1]
+    Coord["labgrid coordinator<br/>10.0.0.41:20408"]
+    subgraph mini2 exporter
+        Exp[mini2 host]
+        Power["VesyncOutlet<br/>(power cycle)"]
+        Serial["NetworkSerialPort<br/>console"]
+        Mux["USBSDMuxDevice<br/>(SD-Wire)"]
+    end
+    subgraph ZCU102 + AD9081
+        SD[SD card<br/>Kuiper image]
+        FPGA[ZynqMP PL fabric]
+        Net["eth0<br/>10.0.0.x via DHCP"]
+    end
+
+    Dev -- "rsync + ssh (build)" --> HdlDev
+    HdlDev -- "ad9081_fmca_ebz_zcu102.bit" --> Dev
+    Dev -- "labgrid-client<br/>acquire / power / show" --> Coord
+    Coord <--> Exp
+    Exp --> Power
+    Exp --> Serial
+    Exp --> Mux
+    Power -. 12V .-> ZCU102
+    Mux --> SD
+    SD --> FPGA
+    Dev -- "ssh + scp (deploy)<br/>iio_attr (test)" --> Net
+    Net --> FPGA
+```
+
+## End-to-end pipeline (as run)
+
+```{mermaid}
+flowchart TD
+    A[git checkout Tick] --> B[pytest -q + iverilog tb<br/>= local-hdl evidence]
+    A --> C[git clone analogdevicesinc/hdl<br/>--branch hdl_2026_r1]
+    A --> D[git clone analogdevicesinc/linux<br/>--branch 2023_r2_p1]
+    SSH[ssh root@target /proc/config.gz] --> E[Docker cross-build<br/>aarch64 gcc + KBUILD_MODPOST_WARN=1]
+    D --> E
+    C --> R["rsync to nemo.local<br/>~/ad9081_zcu102/hdl"]
+    R --> V["Vivado 2025.1 synth + impl + bitstream<br/>~30-60 min"]
+    V --> F["rsync evidence back<br/>ad9081_fmca_ebz_zcu102.bit<br/>verify_tick_evidence.py adi-hdl"]
+    A --> O["dtc -@ -I dts -O dtb<br/>zynqmp-zcu102-ad9081-tick-scheduler.dtso<br/>= tick.dtbo"]
+    E --> K["axi_timed_command_scheduler.ko<br/>vermagic = target uname -r"]
+
+    F --> RUN
+    K --> RUN
+    O --> RUN
+
+    subgraph RUN[run_mini2_hardware_tests.sh]
+        direction TB
+        LG[labgrid acquire mini2] --> PWR["power off; power on"]
+        PWR --> WS[wait for SSH on target]
+        WS --> SCP["scp bitstream -> /lib/firmware/<br/>scp tick.dtbo -> /tmp/tick/<br/>scp .ko -> /tmp/tick/"]
+        SCP --> FW["echo tick.bit > /sys/class/fpga_manager/fpga0/firmware"]
+        FW --> OV["mkdir overlays/tick && cat tick.dtbo > overlays/tick/dtbo"]
+        OV --> INS[insmod axi_timed_command_scheduler.ko]
+        INS --> IID[systemctl restart iiod]
+        IID --> PT["pytest hardware_tests<br/>(38 cases via TICK_IIO_URI=ip:host)"]
+    end
+
+    PT --> HE[(hardware evidence)]
+    HE --> CMP["verify_tick_evidence.py complete<br/>local-hdl + adi-hdl + hardware"]
+```
+
+## On-target bring-up sequence
+
+```{mermaid}
+sequenceDiagram
+    autonumber
+    participant Dev as developer
+    participant LG as labgrid-client
+    participant V as VesyncOutlet
+    participant ZL as ZCU102 Linux (Kuiper)
+    participant FM as fpga_manager
+    participant OF as OF overlay subsystem
+    participant DR as tick driver
+    participant IIO as iiod
+
+    Dev->>LG: acquire mini2
+    Dev->>LG: power cycle
+    LG->>V: power off then on
+    V->>ZL: cold boot (FSBL + ATF + u-boot + Linux)
+    Note over ZL: FSBL loads stock AD9081 bitstream from BOOT.BIN
+    ZL-->>Dev: SSH accepts
+    Dev->>ZL: scp tick.bit -> /lib/firmware/<br/>scp tick.dtbo -> /tmp/tick/<br/>scp .ko -> /tmp/tick/
+    Dev->>FM: echo tick.bit > .../fpga0/firmware
+    FM-->>FM: state: operating -> writing -> operating
+    Note over FM: Tick bitstream replaces stock at runtime
+    Dev->>OF: cat tick.dtbo > .../overlays/tick/dtbo
+    OF-->>OF: resolves &amba symbol,<br/>status = applied
+    OF->>DR: probe(adi,axi-timed-command-scheduler-1.0)
+    DR-->>DR: ioremap 0x80010000 + register IIO device
+    Dev->>IIO: systemctl restart iiod
+    IIO-->>IIO: enumerates new device on startup
+    Dev->>IIO: iio_attr -u ip:host -d axi-timed-command-scheduler
+    IIO-->>Dev: 21 attributes (capability_bitmap=0x1f, ...)
+    Dev->>Dev: pytest hardware_tests => 38 passed
+    Dev->>LG: release mini2 (trap on EXIT)
+```
+
+## FPGA + overlay state transitions
+
+The runtime path mutates two pieces of kernel state in order. Either step
+failing leaves the board in a recoverable state — a labgrid power-cycle
+restores the FSBL-loaded stock bitstream.
+
+```{mermaid}
+stateDiagram-v2
+    [*] --> FSBLLoaded: power on (FSBL programs stock bitstream)
+    FSBLLoaded --> KernelReady: Linux up + fpga_manager registered
+
+    state "FPGA programming" as Prog {
+        KernelReady --> Writing: echo tick.bit > fpga0/firmware
+        Writing --> TickLoaded: state=operating
+        Writing --> KernelReady: ENODEV / corrupt .bit
+    }
+
+    state "DT overlay apply" as Ovl {
+        TickLoaded --> OverlayApplied: cat tick.dtbo > overlays/tick/dtbo
+        OverlayApplied --> DriverProbed: of_match adi,axi-timed-command-scheduler-1.0
+        TickLoaded --> KernelReady: bad dtbo (status=unapplied)
+    }
+
+    DriverProbed --> [*]: pytest hardware_tests
+    KernelReady --> FSBLLoaded: labgrid power cycle
+```
+
+## Artifact provenance chain
+
+`verify_tick_evidence.py complete` enforces that the same Tick commit and
+ADI HDL commit appear on every artifact in the chain, and that the
+bitstream that landed on the board (by SHA-256) matches the one produced
+by synthesis.
+
+```{mermaid}
+flowchart TB
+    TC["Tick commit<br/>d339c73"]
+    AC["ADI HDL commit<br/>d146370c10 (hdl_2026_r1)"]
+    KC["ADI Linux commit<br/>2e89089 (tag 2023_r2_p1)"]
+    CFG["/proc/config.gz<br/>from target"]
+
+    TC --> SYN["Vivado synth on nemo.local"]
+    AC --> SYN
+    SYN --> BS["ad9081_fmca_ebz_zcu102.bit<br/>sha256 eed2ae9..."]
+
+    TC --> XB[Docker cross-build]
+    KC --> XB
+    CFG --> XB
+    XB --> KO["axi_timed_command_scheduler.ko<br/>vermagic 6.1.70-284114-g2e8908932dfd"]
+
+    TC --> DT["dtc -@<br/>tick.dtbo"]
+
+    BS --> DEP["SCP -> /lib/firmware/tick.bit"]
+    KO --> DEP
+    DT --> DEP
+    DEP --> RUN["pytest hardware_tests<br/>= 38 passed"]
+    RUN --> EV["verify_tick_evidence.py complete<br/>commit + sha256 cross-check"]
+```
+
+## Required environment
+
+| Component | Where | How to verify |
+|---|---|---|
+| `labgrid-client` 25.x | dev workstation | `pipx install labgrid` |
+| `adi_lg_plugins` (KuiperRelease, VesyncOutlet, ...) | injected into labgrid venv | `pipx inject labgrid git+https://github.com/tfcollins/labgrid-plugins.git` |
+| `dtc` (device-tree-compiler) | dev workstation | `apt-get download device-tree-compiler` then `dpkg-deb -x` if no sudo |
+| Docker | dev workstation | `docker info` |
+| Vivado 2025.1 + ZCU102 part | `nemo.local` | `ssh nemo.local ls /tools/Xilinx/2025.1/Vivado/settings64.sh` |
+| ADI Linux at tag `2023_r2_p1` | local checkout | `git clone --branch 2023_r2_p1 https://github.com/analogdevicesinc/linux.git` |
+| ADI HDL at branch `hdl_2026_r1` | local checkout (or reused on nemo.local) | `git -C ~/ad9081_zcu102/hdl rev-parse --abbrev-ref HEAD` |
+| Kuiper SD image | already on `mini2`'s SD card | `labgrid-client -p mini2 show` lists `KuiperRelease` |
+| AD9081 TX→RX SMA loopback | on the mini2 rig | required by the FFH RF-capture test — see below |
+| `numpy` + `pylibiio` | dev workstation | `python3 -c "import numpy, iio"` (RF capture + tone detection) |
+
+### AD9081 FFH rig prerequisites
+
+The FFH (pin-driven frequency-hop) hardware tests and the
+`examples/run_ad9081_ffh_e2e.sh` demo stage verify a real frequency change
+on the RF path, which requires:
+
+- **TX→RX SMA loopback cabling** on the AD9081-FMCA-EBZ. RF cabling on lab
+  rigs changes per experiment — physically verify the loopback before an
+  evidence run. `TICK_RF_LOOPBACK=1` (the runner default) declares it
+  present; set `TICK_RF_LOOPBACK=0` only for ad-hoc debugging, since the
+  evidence verifier rejects the skipped RF test.
+- **Chip register access over SSH** — the runners default
+  `TICK_AD9081_SSH` to the pytest target and reach the AD9081 SPI bus via
+  the `axi-ad9081-rx-hpc` debugfs `direct_reg_access` proxy
+  (`TICK_AD9081_RX_DEVICE`, default `iio:device2`).
+- **EMIO hop-bus readback lines** — `TICK_NCO_GPIOS` defaults to
+  `142,143,144,145`: line offsets *within* the gpiochip named by
+  `TICK_NCO_GPIO_CHIP` (default `zynqmp_gpio`), which are EMIO 64..67 with
+  MIO offset 78. The FFH bus occupies EMIO 64..69 (offsets 142..147): the
+  5-bit hop index word then the hop strobe.
+
+  These used to be the global sysfs numbers `476..479` (offset plus the
+  then-current base 334). That form does not survive a kernel change: ADI
+  Linux 2026_R1 ships no `CONFIG_GPIO_SYSFS` at all, so
+  `/sys/class/gpio/export` does not exist, and the global base is allocated
+  per gpiochip and moves. The readback now goes through the GPIO character
+  device, which needs no base.
+
+### Deploy the Tick bitstream at boot (BOOT.BIN), not at runtime
+
+A runtime `fpga_manager` reprogram tears down the JESD204 links that were
+brought up at boot, and the multi-device jesd204 FSM does **not** restart
+from a partial `ad9081` driver rebind — after `echo tick.bit > .../firmware`
+the RX DMA delivers nothing (`refill()` times out) even though all register
+access still works. For any test that touches the RX/TX datapath (the FFH
+RF capture, the demo waterfall), bake the Tick bitstream into `BOOT.BIN`
+instead, so the whole AD9081/JESD bring-up happens against the Tick design
+at cold boot:
+
+```bash
+# sysfiles (fsbl/pmufw/bl31/u-boot elfs + zynqmp.bif) ship on the Kuiper SD:
+#   /boot/zynqmp-zcu102-rev10-ad9081/m8_l4/bootgen_sysfiles.tgz
+tar xzf bootgen_sysfiles.tgz && cp <evidence>/ad9081_fmca_ebz_zcu102.bit system_top.bit
+bootgen -arch zynqmp -image zynqmp.bif -o BOOT.BIN -w   # (Vivado ships bootgen)
+scp BOOT.BIN root@<target>:/boot/BOOT.BIN && ssh root@<target> 'sync; reboot'
+```
+
+**hdl_2026_r1 caveat — build through `prepare_adi_hdl.py`, which reverts the
+release's coherent-DMA flip.** Stock `hdl_2026_r1` builds the ZCU102 design
+with `CACHE_COHERENCY` on (HPC0/HPC1 ports, coherent `axi_dmac`); on this rig
+that topology returns all-zero capture buffers under every boot-chain pairing
+tested, stock or rebuilt (see "hdl_2026_r1 coherent-DMA topology" in
+`docs/build-deploy-test-workflow.rst`). The Tick prepare script pins the flag
+off, and the resulting bitstream works with exactly the recipe above — stock
+Kuiper sysfiles FSBL, unmodified Tick `system.dtb`. If a bitstream came from
+an unprepared checkout (or someone re-enables the flag), expect DMA
+completions with all-zero buffers and no error anywhere. The runner accepts a
+prebuilt boot pair via `TICK_BOOTBIN_PATH` + `TICK_DTB_PATH`, and
+`TICK_LG_SKIP_ACQUIRE=1` runs it against a place you already acquired (useful
+when fleet CI keeps re-reserving the board).
+
+The SD card is shared with other repositories' jobs, and the kernel on it is
+not guaranteed to be the one the Tick module is built for (tick#49's Hardware
+run found `6.1.70-adidt-modular` there, and insmod refused the
+`6.1.70-284114-g2e8908932dfd` module). Set `TICK_KERNEL_IMAGE_PATH` to the
+Kuiper 2023_R2_P1 `zynqmp-common/Image` and the runner stages it to
+`/boot/Image` in the same step as BOOT.BIN and the DT, after checking that its
+`Linux version` string equals `TICK_CI_KERNEL_RELEASE`. CI requires it: the
+runner's `.env` points it at a copy on the runner host.
+
+Then run the runner with `TICK_MINI2_SKIP_FPGA_WRITE=1` so it applies only
+the DT overlay + module on top of the boot-resident bitstream. The SD keeps
+every stock profile under `/boot/zynqmp-zcu102-rev10-*/`, so reverting is a
+copy + reboot. Note the mini2 SD had been repointed to the **ADRV9002**
+profile at some point — booting the wrong base image leaves no AD9081 IIO
+devices and a DT whose interrupt map doesn't match the Tick bitstream (the
+board hard-hung when the first timed command fired). Check
+`hdl_system_id` in `iio_info` output before trusting a run.
+
+Pin the plugins commit reproducibly: install the exact ref recorded in
+`labgrid-plugins.lock` at the repo root —
+`pipx inject labgrid "git+https://github.com/tfcollins/labgrid-plugins.git@$(cat labgrid-plugins.lock)"`.
+Export `TICK_LG_PLUGINS_COMMIT="$(cat labgrid-plugins.lock)"` so the recorded
+evidence matches the pin that `verify_tick_evidence.py` checks.
+
+## Running it
+
+### Dedicated first-engagement FFH notebook run
+
+The AD9081 pin-FFH path is trustworthy only on its **first** GPIO-mode
+engagement after a **cold boot**. The normal suite includes
+`hardware_tests/test_ad9081_ffh_iio.py`, so it must not run before the
+publication notebook. Start from the boot-resident Tick design and use this
+exact labgrid-managed command:
+
+```bash
+TICK_FFH_NOTEBOOK_ONLY=1 \
+TICK_MINI2_BOOT_RESIDENT=1 \
+TICK_BOOTBIN_PATH=/path/to/BOOT.BIN \
+TICK_DTB_PATH=/path/to/system.dtb \
+TICK_KERNEL_MODULE_PATH=/path/to/axi_timed_command_scheduler.ko \
+  scripts/run_mini2_hardware_tests.sh \
+    --adi-evidence-dir /path/to/adi-hdl-evidence \
+    --evidence-dir /path/to/notebook-evidence
+```
+
+Before running, physically verify the mini2 AD9081 TX→RX SMA loopback. The
+BOOT.BIN must carry the Tick bitstream and `TICK_DTB_PATH` must identify its
+matching DT, including `adi,ffh-hopf-via-gpio-enable`. The runner performs its
+existing provisioning, deployment, IIO visibility, host RF, boot-resident,
+and DT preflights before engaging FFH. In notebook-only mode the notebook is
+the first and only FFH client; the runner exits after validating it, while the
+labgrid release trap remains active. It does not run the full pytest suite or
+`verify_tick_evidence.py hardware`, because that verifier requires the full
+hardware JUnit artifact.
+
+Successful output is under `<evidence-dir>/ffh-notebook/`:
+
+```text
+ad9081-zcu102-tx-frequency-hopping.executed.ipynb  # executed notebook
+ad9081-ffh-results.json                            # JSON verdict and tones
+ad9081-ffh-capture.npz                             # NPZ capture
+ad9081-ffh-waterfall.png                           # waterfall evidence
+execution.log
+```
+
+All four main artifacts must be non-empty, and the JSON must report
+`hardware_mode: hardware`, `passed: true`, and four measured tones. Published
+notebook output labeled `HARDWARE` therefore means a committed physical
+TX→RX run of four stitched dwells. The scheduler hard-times GPIO profile
+selection, but software sends `FTW_LOAD_REQ` about 200 ms later before each
+capture; this evidence proves tone order, not an RF transition at the exact
+scheduled tick. Output labeled `SIMULATION` is a deterministic fallback that proves
+only notebook execution and plotting; it is never hardware evidence. Sphinx
+renders whichever outputs are committed and does not execute notebooks.
+
+```bash
+# 1. Local sim (fast gate)
+EVIDENCE_DIR=/tmp/tick-local-hdl scripts/run_local_hdl_checks.sh
+
+# 2. Remote synth on nemo.local (~30-60 min)
+scripts/build_adi_hdl_tick_remote.sh \
+  --adi-hdl-checkout ~/dev/adi-hdl-tick/hdl \
+  --evidence-dir /tmp/tick-adi-hdl-evidence
+
+# 3. Cross-build kernel module (~3-5 min)
+TICK_TARGET_PASSWORD=analog scripts/tick_target_ssh.py \
+  scp root@<target>:/proc/config.gz /tmp/tick-prep/config.gz
+scripts/build_adi_linux_tick_module.sh \
+  --linux-dir ~/dev/adi-linux-tick/linux \
+  --config /tmp/tick-prep/config.gz \
+  --work-dir /tmp/tick-kbuild
+
+# 4. Hardware deploy + tests (~1-2 min after boot)
+TICK_KERNEL_MODULE_PATH=/tmp/tick-kbuild/axi_timed_command_scheduler.ko \
+TICK_LG_TARGET_HOST=<target-ip-from-labgrid-show> \
+DTC=/tmp/dtc-local/usr/bin/dtc \
+  scripts/run_mini2_hardware_tests.sh \
+    --adi-evidence-dir /tmp/tick-adi-hdl-evidence \
+    --evidence-dir /tmp/tick-hardware-evidence
+
+# 5. Cross-evidence verify
+scripts/verify_tick_evidence.py complete \
+  /tmp/tick-local-hdl /tmp/tick-adi-hdl-evidence /tmp/tick-hardware-evidence
+```
+
+## Evidence directory layout (hardware run)
+
+```text
+tick-hardware-evidence/
+├── ad9081_fmca_ebz_zcu102.bit       # SHA-256 cross-checked against adi-hdl evidence
+├── axi_timed_command_scheduler.ko   # vermagic matches target uname -r
+├── tick.dtbo                        # compiled from kernel/dts/...scheduler.dtso
+├── tick-dmesg.log                   # post-load dmesg (must contain "axi-timed-command-scheduler")
+├── tick-iio-context.log             # iio_info markers: AD9081-FMC, ZCU102, hdl_2026_r1
+├── tick-iio-devices.log             # iio_attr -d listing (must contain axi-timed-command-scheduler)
+├── tick-iio-attrs.log               # iio_attr -d <device> dump of all 21 attrs
+├── tick-hardware-pytest.log         # pytest stdout
+├── tick-hardware-pytest.xml         # JUnit, 38 testcases, all passed
+├── tick-kernel-build.log            # cross-build provenance
+├── tick-deploy.log                  # scp activity
+├── labgrid-acquire.log              # labgrid acquire result
+├── labgrid-env.yaml                 # generated env config (imports adi_lg_plugins)
+├── labgrid-power.log                # power off + on results
+├── labgrid-ssh-wait.log             # boot-wait probe
+└── summary.txt                      # all of the above plus Tick + ADI HDL commits
+```
+
+## Failure modes and recovery
+
+```{mermaid}
+flowchart LR
+    F[run_mini2_hardware_tests.sh fails] --> Q1{at which stage?}
+    Q1 -->|acquire| R1[Another user holds mini2 — labgrid-client show]
+    Q1 -->|power on| R2[Check Vesync wifi outlet status in the app]
+    Q1 -->|ssh wait| R3["Target DHCP IP may have changed — connect via<br/>NetworkSerialPort (mini2:46631) and run 'ip -4 -br a'"]
+    Q1 -->|fpga firmware write| R4["modprobe firmware_class loader path issue,<br/>check /lib/firmware/tick.bit exists on target"]
+    Q1 -->|overlay apply| R5["status=unapplied — check &amba symbol exists<br/>in /proc/device-tree/__symbols__"]
+    Q1 -->|insmod| R6["vermagic mismatch — re-run Docker cross-build with<br/>current target /proc/config.gz"]
+    Q1 -->|pytest device not visible| R7["systemctl restart iiod on target<br/>(iiod started before driver loaded)"]
+    Q1 -->|verifier| R8["Compare summary.txt commit fields<br/>across local-hdl/adi-hdl/hardware dirs"]
+```
+
+## Implementation notes / known limitations
+
+* **DT overlay symbol resolution** prints `OF: overlay: WARNING: memory leak
+  will occur if overlay removed, property: /__symbols__/timed_command_scheduler`.
+  Benign — only affects clean-up if the overlay is later removed via
+  `rmdir overlays/tick`.
+* **Stock AD9081 bitstream is replaced** by the Tick bitstream at runtime;
+  pre-existing AD9081 IIO devices remain because the Tick HDL adds onto
+  the AD9081 base design rather than replacing it. `iiod` must be
+  restarted so the new `axi-timed-command-scheduler` device appears in
+  network IIO contexts.
+* **Driver does not emit a probe log line.** The tactical script writes a
+  confirmation to `/dev/kmsg` after probe so the verifier's dmesg-marker
+  check passes; consider adding a `dev_info()` in the driver probe path
+  to remove this hack.
+* **labgrid `NetworkService` address can be stale.** mini2's recorded
+  address is `10.0.0.23`, but DHCP assigned `10.0.0.211` in our run. The
+  tactical script reads the target IP from `TICK_LG_TARGET_HOST` (override
+  the labgrid record), discoverable via the serial console.

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="620" viewBox="0 0 1500 620" role="img" aria-labelledby="title desc">
+  <title id="title">AD9081 ZCU102 timed frequency-hopping notebook architecture</title>
+  <desc id="desc">Host Jupyter commands flow through libiio and Tick into FPGA timed GPIO profile selection. A later software FTW load applies each AD9081 transmit tone before an SMA-looped receiver dwell returns by DMA for STFT analysis.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#102a43"/></linearGradient>
+    <linearGradient id="host" x1="0" x2="1"><stop stop-color="#14395b"/><stop offset="1" stop-color="#1b5276"/></linearGradient>
+    <linearGradient id="fpga" x1="0" x2="1"><stop stop-color="#352967"/><stop offset="1" stop-color="#5a3c8b"/></linearGradient>
+    <linearGradient id="rf" x1="0" x2="1"><stop stop-color="#80394b"/><stop offset="1" stop-color="#a9553c"/></linearGradient>
+    <linearGradient id="analysis" x1="0" x2="1"><stop stop-color="#155849"/><stop offset="1" stop-color="#16806b"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-opacity=".35"/></filter>
+    <style>
+      .title{font-family:system-ui,sans-serif;font-size:30px;font-weight:700;fill:#f5fbff}.subtitle{font-family:system-ui,sans-serif;font-size:16px;fill:#b9d5e7}
+      .box{stroke:#7dd3fc;stroke-width:2;rx:18;filter:url(#shadow)}.name{font-family:system-ui,sans-serif;font-size:20px;font-weight:700;fill:#fff}.name-small{font-family:system-ui,sans-serif;font-size:17px;font-weight:700;fill:#fff}.detail{font-family:system-ui,sans-serif;font-size:14px;fill:#d9effa}.tag{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;fill:#7dd3fc;letter-spacing:1.5px}.flow{fill:none;stroke:#75d5ff;stroke-width:4}.arrowhead{fill:#75d5ff}
+    </style>
+  </defs>
+  <rect width="1500" height="620" rx="28" fill="url(#bg)"/>
+  <text x="55" y="60" class="title">Scheduled AD9081 Profile Selection — Four-Tone Evidence Path</text>
+  <text x="55" y="91" class="subtitle">Tick hard-times GPIO selection; software loads the chosen FTW before each captured dwell</text>
+
+  <g transform="translate(45 165)">
+    <rect class="box" width="205" height="150" fill="url(#host)"/>
+    <text x="22" y="34" class="tag">HOST</text><text x="22" y="70" class="name">Host/Jupyter</text>
+    <text x="22" y="99" class="detail">mode + hop plan</text><text x="22" y="123" class="detail">artifact provenance</text>
+  </g>
+  <path class="flow" d="M250 240 H293"/>
+  <path class="arrowhead" d="M293 240 L281 234 L281 246 Z"/>
+  <g transform="translate(300 165)">
+    <rect class="box" width="230" height="150" fill="url(#host)"/>
+    <text x="22" y="34" class="tag">CONTROL</text><text x="22" y="70" class="name">libiio / Tick</text>
+    <text x="22" y="99" class="detail">scheduler descriptors</text><text x="22" y="123" class="detail">device-time queue</text>
+  </g>
+  <path class="flow" d="M530 240 H573"/>
+  <path class="arrowhead" d="M573 240 L561 234 L561 246 Z"/>
+  <g transform="translate(580 165)">
+    <rect class="box" width="190" height="150" fill="url(#fpga)"/>
+    <text x="22" y="34" class="tag">ZCU102 FPGA</text><text x="22" y="70" class="name">Timed GPIO</text>
+    <text x="22" y="99" class="detail">hard-timed profile select</text><text x="22" y="123" class="detail">not an RF load event</text>
+  </g>
+  <path class="flow" d="M770 240 H793"/>
+  <path class="arrowhead" d="M793 240 L781 234 L781 246 Z"/>
+  <g transform="translate(800 165)">
+    <rect class="box" width="210" height="150" fill="url(#host)"/>
+    <text x="22" y="34" class="tag">SOFTWARE TRANSFER</text><text x="22" y="70" class="name-small">FTW_LOAD_REQ</text>
+    <text x="22" y="99" class="detail">issued before capture</text><text x="22" y="123" class="detail">~200 ms after select</text>
+  </g>
+  <path class="flow" d="M1010 240 H1028"/>
+  <path class="arrowhead" d="M1028 240 L1016 234 L1016 246 Z"/>
+  <g transform="translate(1040 165)">
+    <rect class="box" width="190" height="150" fill="url(#rf)"/>
+    <text x="22" y="34" class="tag">CONVERTER TX</text><text x="22" y="70" class="name-small">AD9081 TX NCO</text>
+    <text x="22" y="99" class="detail">selected FTW applied</text><text x="22" y="123" class="detail">captured tone dwell</text>
+  </g>
+  <path class="flow" d="M1230 240 H1253"/>
+  <path class="arrowhead" d="M1253 240 L1241 234 L1241 246 Z"/>
+  <g transform="translate(1260 165)">
+    <rect class="box" width="100" height="150" fill="#74411d"/>
+    <text x="14" y="34" class="tag">RF PATH</text><text x="14" y="70" class="name">SMA</text>
+    <text x="14" y="99" class="detail">TX → RX</text><text x="14" y="123" class="detail">loopback</text>
+  </g>
+  <path class="flow" d="M1360 240 H1383"/>
+  <path class="arrowhead" d="M1383 240 L1371 234 L1371 246 Z"/>
+  <g transform="translate(1390 165)">
+    <rect class="box" width="75" height="150" fill="url(#rf)"/>
+    <text x="10" y="34" class="tag">RX</text><text x="10" y="70" class="name">ADC</text>
+    <text x="10" y="99" class="detail">I/Q</text><text x="10" y="123" class="detail">samples</text>
+  </g>
+
+  <path class="flow" d="M1428 315 V415 H1040"/>
+  <path class="arrowhead" d="M1040 415 L1052 409 L1052 421 Z"/>
+  <g transform="translate(760 395)">
+    <rect class="box" width="280" height="145" fill="url(#analysis)"/>
+    <text x="24" y="35" class="tag">EVIDENCE</text><text x="24" y="72" class="name">DMA / STFT waterfall</text>
+    <text x="24" y="102" class="detail">capture.npz + results.json</text><text x="24" y="126" class="detail">expected ↔ measured tones</text>
+  </g>
+  <path class="flow" d="M760 468 H247"/>
+  <path class="arrowhead" d="M247 468 L259 462 L259 474 Z"/>
+  <g transform="translate(45 395)">
+    <rect class="box" width="202" height="145" fill="url(#analysis)"/>
+    <text x="22" y="35" class="tag">ASSERT</text><text x="22" y="72" class="name">4 / 4 PASS</text>
+    <text x="22" y="102" class="detail">in band + ordered</text><text x="22" y="126" class="detail">provenance retained</text>
+  </g>
+  <text x="55" y="588" class="subtitle">The RF captures prove ordered dwell tones, not an RF transition at the exact scheduled GPIO tick.</text>
+</svg>

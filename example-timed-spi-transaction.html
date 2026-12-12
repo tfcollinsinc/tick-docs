@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta content="SPI_TRANSFER launches an FPGA-local mode-0 (CPOL=0, CPHA=0), MSB-first SPI write on an exact Tick device-time edge. It is for a signal that must begin at a chosen hardware tick, not for ordinary Linux SPI traffic." name="description" />
+
+    <title>Timed SPI Transaction &#8212; Tick 0.1.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/app.min.css?v=ee5f9556" />
+    <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/css/mermaid.css?v=dac09d8f" />
+    <script async="async" src="_static/app.umd.js?v=caf7608a"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Recording an Existing Driver’s SPI Sequence" href="example-recorded-spi-sequence.html" />
+    <link rel="prev" title="Timed Data Capture and Transmission" href="example-timed-capture.html" />
+   
+  
+  
+  
+  <meta name="repository" content="Tick">
+  <meta name="version" content="">
+  
+    <meta name="page_source_suffix" content=".md">
+  
+  
+  
+
+
+<style>
+  body {
+    
+  }
+
+  body.dark {
+    
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body:not(.light) {
+      
+    }
+  }
+</style>
+  </head>
+  
+    <body>
+  
+  <input type="checkbox" id="input-show-toc">
+  <input type="checkbox" id="input-show-localtoc">
+  <input type="checkbox" id="input-show-repotoc">
+
+  
+  <div class="search-area">
+    <form action="" method="get">
+      <input type="text" name="q" aria-labelledby="search-documentation" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" role="search" placeholder="Search"/>
+      <button class="icon"></button>
+    </form>
+  </div>
+  
+
+  <header>
+    <div id="left">
+      <label id="show-sidebar" class="icon" for="input-show-toc" title="Show/hide index"></label>
+    </div>
+    <div id="right">
+      <span>
+        <a id="logo-org" href="https://developer.analog.com/" aria-label="Analog Devices Inc. landing page"></a>
+        <div class="vertical-divider"></div>
+        
+        <label id="show-repotoc" for="input-show-repotoc" title="Show/hide docs">Documentation</label>
+        
+        <a id="logo" href="index.html">
+          <div>Tick</div>
+        </a>
+      </span>
+      <span class="reverse">
+        <label id="show-localtoc" class="icon" for="input-show-localtoc" title="Show/hide contents"></label>
+      </span>
+    </div>
+  </header>
+
+
+  <div class="repotoc-tree overlay">
+    <root/>
+
+  </div>
+    <div class="localtoc">
+      <div class="tocwrapper">
+        <div class="header localtoc-header">
+          <a id="scroll-up" href="#top-anchor" title="Back to top"></a>
+        </div>
+        <nav>
+          <ul>
+<li><a class="reference internal" href="#">Timed SPI Transaction</a><ul>
+<li><a class="reference internal" href="#run-the-simulation-first-example">Run the simulation-first example</a></li>
+<li><a class="reference internal" href="#submit-a-transaction">Submit a transaction</a></li>
+<li><a class="reference internal" href="#completion-does-not-mean-wire-idle">Completion does not mean wire-idle</a></li>
+<li><a class="reference internal" href="#submit-raw-descriptors">Submit raw descriptors</a></li>
+</ul>
+</li>
+</ul>
+
+        </nav>
+      </div>
+    </div>
+
+  
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+    <a id="logo" href="index.html">
+      <img class="only-light" src="_static/logo.svg"/>
+      <img class="only-dark" src="_static/logo.svg"/>
+    </a><input id="input-switch-toc" type="checkbox">
+<label id="show-repotoc" for="input-switch-toc">
+All content
+</label>
+<label id="show-toc" for="input-switch-toc">
+Content on this topic
+</label>
+<div class="repotoc-tree">
+  <root/>
+
+</div>
+<div class="toc-tree">
+  <p class="caption" role="heading">
+  <span class="caption-text">Getting started</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-model-simulation.html">HDL Model Simulation</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Examples</span>
+</p>
+
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="repeating-tasks.html">Repeating Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timebase-calibration.html">Timebase Calibration on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-gpio-staircase.html">Timed GPIO Staircase on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-scheduling-horizon.html">Scheduling Horizon and Late Policies on Real Hardware</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-timed-capture.html">Timed Data Capture and Transmission</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Timed SPI Transaction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="example-recorded-spi-sequence.html">Recording an Existing Driver’s SPI Sequence</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notebooks/ad9081-zcu102-tx-frequency-hopping.html">AD9081/ZCU102 scheduled profile selection and TX frequency hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">How-to guides</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="nco-hop-poc.html">AD9081 NCO Hopping via Timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pluto-fastlock-hop.html">PlutoSDR fastlock hopping via timed GPIO (PoC)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zc706-hop.html">ADRV9009 on ZC706 (<code class="docutils literal notranslate"><span class="pre">nemo</span></code>) — hardware-validated ADRV9009 target</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9361z7035-tick.html">ADRV9361-Z7035 (<code class="docutils literal notranslate"><span class="pre">lablp</span></code>) — Tick with AD9361 fast lock profile select</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-bringup.html">ADRV9009-ZU11EG (<code class="docutils literal notranslate"><span class="pre">tron</span></code>) — hardware-validated via JTAG production boot</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-zu11eg-synchrona-hil.html">ADRV9009-ZU11EG + AD-SYNCHRONA14-EBZ HIL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="adrv9009-fhm-hop.html">ADRV9009-ZU11EG frequency hopping via timed GPIO (validated on <code class="docutils literal notranslate"><span class="pre">tron</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-spi-trace-capture.html">Capture SPI Transactions from Existing Linux Drivers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="howto-event-planner.html">Plan and Visualize Tick Events</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Build, deploy, and operate</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="build-deploy-test-workflow.html">Build, Deploy, and Test Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mini2-hardware-runbook.html">mini2 Hardware Runbook</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Reference</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command-interface.html">Command Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hdl-axi-timed-command-scheduler.html">AXI Timed Command Scheduler IP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="driver-axi-timed-command-scheduler.html">AXI Timed Command Scheduler Linux Driver</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Concepts</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="theory-device-time.html">Theory of operation — device time</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-descriptor-lifecycle.html">Theory of operation — descriptor lifecycle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="theory-hard-timed-hopping.html">Theory of operation — hard-timed RF hopping</a></li>
+</ul>
+
+<p class="caption" role="heading">
+  <span class="caption-text">Design and verification</span>
+</p>
+
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture-proposal.html">Architecture Proposal</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernel-hdl-prototype.html">Kernel And HDL Prototype</a></li>
+<li class="toctree-l1"><a class="reference internal" href="integration-plan.html">HDL and Linux Integration Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification-plan.html">Verification Plan</a></li>
+</ul>
+
+
+</div>
+        </div>
+      </div>
+
+  <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper" id="top-anchor">
+          <div class="body-header">
+  <nav class="breadcrumb empty"><ol></ol></nav>
+</div>
+          <div class="body" role="main">
+            
+  <section id="timed-spi-transaction">
+<h1>Timed SPI Transaction<a class="headerlink" href="#timed-spi-transaction" title="Link to this heading"></a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">SPI_TRANSFER</span></code> launches an FPGA-local mode-0 (CPOL=0, CPHA=0), MSB-first SPI
+write on an exact Tick device-time edge. It is for a signal that must begin at a
+chosen hardware tick, not for ordinary Linux SPI traffic.</p>
+<p>The runnable
+<a class="icon link reference external" href="https://github.com/tfcollins/tick/blob/main/examples/timed_spi_transaction.py" target="_blank"><code class="docutils literal notranslate"><span class="pre">examples/timed_spi_transaction.py</span></code></a>
+uses the register-level model, so it needs no FPGA image or attached board.</p>
+<section id="run-the-simulation-first-example">
+<h2>Run the simulation-first example<a class="headerlink" href="#run-the-simulation-first-example" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[test]"</span>
+python3<span class="w"> </span>examples/timed_spi_transaction.py
+</pre></div>
+</div>
+<p>Expected output:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>SPI launched: seq=73 tick=100000000 cs=2 tx=0x000000a5 bits=8 half_period_ticks=5
+</pre></div>
+</div>
+<p>The completion tick is the hard-timed <strong>launch</strong> tick. The separate serial
+engine then asserts the selected active-low CS line and clocks the staged word
+without host intervention.</p>
+</section>
+<section id="submit-a-transaction">
+<h2>Submit a transaction<a class="headerlink" href="#submit-a-transaction" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">Status</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tick.hdl_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">AxiTimedCommandSchedulerModel</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">AxiTimedCommandSchedulerModel</span><span class="p">(</span><span class="n">tick_hz</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">write_time</span><span class="p">(</span><span class="mi">90_000_000</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">push_spi</span><span class="p">(</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">73</span><span class="p">,</span>
+    <span class="n">timestamp</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">,</span>
+    <span class="n">chip_select</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">tx_word</span><span class="o">=</span><span class="mh">0xA5</span><span class="p">,</span>
+    <span class="n">bit_count</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">half_period_ticks</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">completion</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">advance_to</span><span class="p">(</span><span class="mi">100_000_000</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">completion</span><span class="o">.</span><span class="n">status_name</span> <span class="o">==</span> <span class="n">Status</span><span class="o">.</span><span class="n">EXECUTED</span><span class="o">.</span><span class="n">name</span>
+<span class="k">assert</span> <span class="n">completion</span><span class="o">.</span><span class="n">executed_timestamp_ticks</span> <span class="o">==</span> <span class="mi">100_000_000</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">push_spi()</span></code> packs the descriptor arguments as follows:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Descriptor location</p></th>
+<th class="head text-right"><p>Valid range</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>transmit word</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">args[0]</span></code></p></td>
+<td class="text-right"><p>32-bit unsigned</p></td>
+</tr>
+<tr class="row-odd"><td><p>chip select</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">args[1]</span></code> bits 7:0</p></td>
+<td class="text-right"><p>0–7</p></td>
+</tr>
+<tr class="row-even"><td><p>bit count</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">args[1]</span></code> bits 15:8</p></td>
+<td class="text-right"><p>1–32</p></td>
+</tr>
+<tr class="row-odd"><td><p>SPI half-period</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">args[1]</span></code> bits 31:16</p></td>
+<td class="text-right"><p>1–65535 Tick clocks</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Only the low <code class="docutils literal notranslate"><span class="pre">bit_count</span></code> bits are emitted, MSB first. The hardware exposes
+<code class="docutils literal notranslate"><span class="pre">spi_cs_n[7:0]</span></code>, <code class="docutils literal notranslate"><span class="pre">spi_sclk</span></code>, and <code class="docutils literal notranslate"><span class="pre">spi_mosi</span></code>; its ZCU102 integration externalizes
+these ports for board-top-level pin assignment. A deployed bitstream advertises
+this capability through <code class="docutils literal notranslate"><span class="pre">Capability.SPI_TARGET</span></code>.</p>
+</section>
+<section id="completion-does-not-mean-wire-idle">
+<h2>Completion does not mean wire-idle<a class="headerlink" href="#completion-does-not-mean-wire-idle" title="Link to this heading"></a></h2>
+<p>A completion proves that the scheduler launched the transaction at its requested
+tick. It does <strong>not</strong> mean the last SCLK edge has occurred. For a transaction
+with <code class="docutils literal notranslate"><span class="pre">bit_count</span></code> bits and half-period <code class="docutils literal notranslate"><span class="pre">H</span></code>, reserve more than
+<code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">bit_count</span> <span class="pre">*</span> <span class="pre">H</span></code> Tick clocks before the next SPI launch. This avoids trying
+to launch while the one shared FPGA-local SPI serializer still owns CS.</p>
+<p>The ordinary descriptor repeat fields remain available: use <code class="docutils literal notranslate"><span class="pre">Flag.REPEAT</span></code> with
+<code class="docutils literal notranslate"><span class="pre">args[2]</span></code> as occurrence count and <code class="docutils literal notranslate"><span class="pre">args[3]</span></code> as period. Choose a period that
+satisfies the same wire-idle spacing rule. See <a class="reference internal" href="repeating-tasks.html"><span class="doc">Repeating Tasks</span></a> for the
+completion-window and repeat semantics.</p>
+</section>
+<section id="submit-raw-descriptors">
+<h2>Submit raw descriptors<a class="headerlink" href="#submit-raw-descriptors" title="Link to this heading"></a></h2>
+<p>Hosts using the IIO descriptor interface rather than <code class="docutils literal notranslate"><span class="pre">push_spi()</span></code> submit the
+same values explicitly:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tick</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommandDescriptor</span><span class="p">,</span> <span class="n">CommandID</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span> <span class="n">TargetFamily</span>
+
+<span class="n">spi</span> <span class="o">=</span> <span class="n">CommandDescriptor</span><span class="p">(</span>
+    <span class="n">command_id</span><span class="o">=</span><span class="n">CommandID</span><span class="o">.</span><span class="n">SPI_TRANSFER</span><span class="p">,</span>
+    <span class="n">target_id</span><span class="o">=</span><span class="n">TargetFamily</span><span class="o">.</span><span class="n">SPI</span><span class="p">,</span>
+    <span class="n">timestamp_ticks</span><span class="o">=</span><span class="mi">100_000_000</span><span class="p">,</span>
+    <span class="n">flags</span><span class="o">=</span><span class="n">Flag</span><span class="o">.</span><span class="n">REPORT_COMPLETION</span> <span class="o">|</span> <span class="n">Flag</span><span class="o">.</span><span class="n">LATE_DROP</span><span class="p">,</span>
+    <span class="n">sequence_id</span><span class="o">=</span><span class="mi">73</span><span class="p">,</span>
+    <span class="c1"># args[0] TX word; args[1] = half_period &lt;&lt; 16 | bit_count &lt;&lt; 8 | CS.</span>
+    <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="mh">0xA5</span><span class="p">,</span> <span class="p">(</span><span class="mi">5</span> <span class="o">&lt;&lt;</span> <span class="mi">16</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="mi">8</span> <span class="o">&lt;&lt;</span> <span class="mi">8</span><span class="p">)</span> <span class="o">|</span> <span class="mi">2</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">CommandDescriptor</span></code> rejects an invalid CS number, zero/oversized bit count, or
+zero half-period before a malformed descriptor reaches the device. Consult
+<a class="reference internal" href="command-interface.html"><span class="doc">Command Interface</span></a> for the stable wire contract.</p>
+</section>
+</section>
+
+
+          </div>
+              <div class="related">
+                &nbsp;
+    <a href="example-timed-capture.html" title="Previous document (Alt+Shift+LeftArrow)" class="prev">Timed Data Capture and Transmission</a>
+    <a href="example-recorded-spi-sequence.html" title="Next document (Alt+Shift+RightArrow)" class="next">Recording an Existing Driver’s SPI Sequence</a>
+              </div>
+          
+        </div>
+      </div>
+  </div>
+
+  <label id="cancel-area-show-toc" for="input-show-toc"></label>
+  <label id="cancel-area-show-localtoc" for="input-show-localtoc"></label>
+    <footer>
+      &#169;
+      
+      |
+      Made with <a href="https://www.sphinx-doc.org/">Sphinx</a>
+      &amp; <a href="https://github.com/analogdevicesinc/doctools">Doctools</a>
+      
+    </footer>
+  </body>
+</html>

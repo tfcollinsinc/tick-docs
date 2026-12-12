@@ -1,0 +1,121 @@
+# Plan and Visualize Tick Events
+
+Use a Tick event plan to review a coordinated set of GPIO, trigger, stream,
+capture, and SPI operations before any descriptor reaches hardware. The plan is
+not a second scheduler: it contains the same timestamped descriptors that
+`TickPlan.submit()` feeds to Tick.
+
+```{mermaid}
+flowchart TB
+    A[Event plan JSON<br/>named descriptors] --> B[tick-plan validate]
+    B -->|reject malformed commands,<br/>duplicate sequences, SPI overlaps| C[tick-plan render]
+    C --> D[Standalone timeline HTML<br/>lanes, ticks, payload table]
+    B --> E[TickPlan]
+    E -->|submit descriptor in time order| F[Tick scheduler / device]
+    F --> G[FPGA target families<br/>GPIO · marker · stream · capture · SPI]
+```
+
+## Quick start
+
+The repository includes a mixed-family plan that needs no hardware to inspect:
+
+```bash
+python3 -m pip install -e '.[test,docs]'
+tick-plan validate examples/event_plan.json
+tick-plan render examples/event_plan.json --output /tmp/tick-plan.html
+xdg-open /tmp/tick-plan.html
+```
+
+The generated HTML is self-contained: it has no server, credentials, FPGA
+connection, or write path. It presents one lane per command family, an exact
+tick ruler, colored visible SPI wire occupancy, a payload table, hover details,
+and zoom controls.
+
+## Event-plan format
+
+`tick-event-plan/v1` is JSON. The `name` is for operators; all other event
+fields map directly to `CommandDescriptor`.
+
+```json
+{
+  "format": "tick-event-plan/v1",
+  "tick_hz": 250000000,
+  "events": [
+    {
+      "name": "open RF sample gate",
+      "sequence_id": 101,
+      "timestamp_ticks": 1000040,
+      "command": "STREAM_GATE",
+      "target_id": "0x0200",
+      "flags": [],
+      "args": [0, 1, 0, 0]
+    }
+  ]
+}
+```
+
+Use the command and target IDs from the command-interface reference. Numeric
+values accept JSON numbers; `target_id` additionally accepts `0x` strings.
+Arguments are the four raw descriptor argument words, so a plan remains
+faithful to the current UAPI instead of hiding protocol decisions behind a UI.
+
+## Planner validation
+
+`tick-plan validate` performs the checks that are knowable without a board:
+
+- plan version and positive device tick rate;
+- descriptor field validity and command-to-target-family compatibility;
+- unique sequence IDs;
+- scheduling order (the planner renders it sorted by timestamp); and
+- non-overlapping `SPI_TRANSFER` wire intervals.
+
+For the current mode-0 SPI engine, occupancy is:
+
+```text
+end_tick = timestamp_ticks + 2 * bit_count * half_period_ticks
+```
+
+The visual bar covers this interval. A completion is still a **launch** event,
+not proof that the final SCLK edge has passed.
+
+Validation cannot establish board wiring, feature capability, a free descriptor
+queue, ownership handoff, or a safe lead time from host to target. Check those
+at submission time and on hardware.
+
+## Feed the reviewed plan to Tick
+
+Load the same JSON file used for the visualization and submit its validated
+`CommandDescriptor` objects to the target-facing callback:
+
+```python
+from pathlib import Path
+
+from tick import load_plan
+
+plan = load_plan(Path("examples/event_plan.json"))
+plan.submit(device.submit)  # device.submit accepts CommandDescriptor
+```
+
+For model-only review, pass `Scheduler.submit`:
+
+```python
+from tick import Scheduler, load_plan
+
+plan = load_plan(Path("examples/event_plan.json"))
+scheduler = Scheduler(tick_hz=plan.tick_hz)
+plan.submit(scheduler.submit)
+scheduler.advance_to(plan.end_tick)
+```
+
+`TickPlan.submit()` does no wall-clock waiting and does not re-time events. The
+application must choose future device timestamps, observe queue depth and
+completion handling, acknowledge Tick's one-entry completion window, and submit
+before the measured scheduling horizon.
+
+## Relationship to recorded SPI sequences
+
+Use [recorded driver sequence](example-recorded-spi-sequence) capture to learn
+SPI payloads. Then place the reviewed transfer descriptors in an event plan
+with other device actions. The planner rejects overlapping SPI writes, but it
+does not infer a device-specific required delay between otherwise legal writes;
+add that delay intentionally in the timestamps.
